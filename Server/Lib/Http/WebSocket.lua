@@ -12,6 +12,15 @@ local MODE, agentId = ...
 
 if MODE == "agent" then
 
+    local function sendFrame(id, data, msgType)
+        local ok, err = websocket.trywrite(id, data, msgType)
+        if not ok and err then
+            -- 写入中断后不能继续使用这个连接，由接收循环统一通知掉线。
+            log.info("ws write failed, socketId", id, tostring(err))
+            socket.shutdown(id)
+        end
+    end
+
     function handle.connect(id)
         print("ws connect from: " .. tostring(id))
     end
@@ -31,20 +40,20 @@ if MODE == "agent" then
         if "binary" == msg_type then
             local packetSize = string.sub( msg , 1, 8 )         --获取8位头数据
             if not packetSize then
-                websocket.close( socket)
+                websocket.close(sokcketId)
                 log.info(string.format("ws客户端主动关闭连接 SocketId %d ", sokcketId ))
                 return
             end
     
             packetSize = tonumber(packetSize)
             if not packetSize then
-                websocket.close( socket)
+                websocket.close(sokcketId)
                 log.info(string.format("ws客户端主动关闭连接 SocketId %d ", sokcketId ))
                 return
             end
 
             if packetSize > MaxBuffSize or packetSize <= 0 then
-                websocket.close( socket)
+                websocket.close(sokcketId)
                 log.info(string.format("ws关闭连接 SocketId %d 数据量超过阀值 最大值 %d 或者小于等于0 当前包大小 %d", sokcketId , MaxBuffSize , packetSize))
                 return
             end
@@ -64,7 +73,7 @@ if MODE == "agent" then
             c2sData.data= string.sub( msg ,9, packetSize + 8 )
 
             if not c2sData.data then
-                websocket.close( socket)
+                websocket.close(sokcketId)
                 log.info(string.format("ws关闭连接 SocketId %d 包数据为空，可能客户端关闭连接", sokcketId))
                 return
             end
@@ -73,10 +82,10 @@ if MODE == "agent" then
             local s2cData,retLen = skynet.call("StartServer", "lua","TcpMsg",c2sData ) 
             if s2cData then
                 retLen = string.format("%08d",string.len(s2cData))
-                websocket.write(sokcketId, retLen..s2cData , msg_type)
+                sendFrame(sokcketId, retLen..s2cData, msg_type)
             end
         else
-            websocket.write(sokcketId, msg , msg_type)
+            sendFrame(sokcketId, msg, msg_type)
         end
     end
 
@@ -94,23 +103,23 @@ if MODE == "agent" then
 
     function handle.error(id)
         log.info("client disconnect or nginx disconnect ws error from: " .. tostring(id))
-        
-        local c2sData = {}
-        c2sData.netType = dataType.NetType_WebSocket
-        c2sData.socketId = id
-        c2sData.isConnect = false
-        skynet.call("StartServer", "lua","TcpMsg",c2sData) 
     end
 
     skynet.start(function ()
         skynet.dispatch("lua", function (_,_, sokcketId, protocol, addr)
             if "WebSocketAgentData" == protocol then                          --发送数据到客户端
                local retLen = string.format("%08d",string.len(addr))
-               local isSuc = websocket.write( sokcketId , retLen..addr , "binary" )
+               sendFrame(sokcketId, retLen..addr, "binary")
             elseif "WebSocketAgentClose" == protocol then                   --关闭连接
                 websocket.close( sokcketId )
             else
                 local ok, err = websocket.accept(sokcketId, handle, protocol, addr)
+                -- accept 在正常关闭、异常断开和服务端踢人后都会返回，每条连接只通知一次。
+                skynet.send("StartServer", "lua", "TcpMsg", {
+                    netType = dataType.NetType_WebSocket,
+                    socketId = sokcketId,
+                    isConnect = false
+                })
                 if not ok then
                     log.info(err)
                 end

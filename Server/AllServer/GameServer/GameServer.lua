@@ -718,7 +718,7 @@ end
 --客户端连接断开
 function GameServer:UserOffline( netType , socketId )
     local userId = playerCenter:GetUserIDForSocketId( netType , socketId )
-    playerCenter:UserOffline( userId )
+    playerCenter:UserOffline( userId, netType, socketId )
 end
 
 --向用户发送消息

@@ -1,4 +1,5 @@
 local skynet = require "skynet"
+local queue = require "skynet.queue"
 local mysql = require "skynet.db.mysql"
 local oo = require "Class"
 local cmd = require "GameCmd"
@@ -26,6 +27,7 @@ PlayerCenter.Status_Offline = 3 -- 用户掉线
 
 function PlayerCenter:Init()
     self.playerList = {}
+    self.sessionQueues = setmetatable({}, { __mode = "v" })
     self.playerAccount2UserId = {}
     self.listAuditUser = {} -- 审核玩家列表
     -- table.insert( self.listAuditUser , "xxx")
@@ -198,7 +200,7 @@ end
 
 -- 根据userId获取SocketId
 function PlayerCenter:GetSocketIdForUserID(userId)
-    if self.playerList[userId] then
+    if self:IsPlaying(userId) then
         return self.playerList[userId].netType, self.playerList[userId].socketId, self.playerList[userId].agentId
     end
     return -1, -1
@@ -239,14 +241,23 @@ function PlayerCenter:GetPlayerCount()
     return countInfo
 end
 
--- 进入平台
-function PlayerCenter:UserEnter(c2sData, playerData)
+-- 每个玩家的登录和掉线共用一把协程锁，不同玩家可以并发处理。
+-- queue() 返回一个函数。调用 lock(业务函数, 参数...) 时才会排队，业务执行完自动释放锁。
+local function sessionQueue(self, userId)
+    local lock = self.sessionQueues[userId]
+    if not lock then
+        lock = queue()
+        self.sessionQueues[userId] = lock
+    end
+    return lock
+end
+
+local function userEnter(self, userId, c2sData, playerData)
     local netType = c2sData.netType
     local socketId = c2sData.socketId
     local addr = c2sData.addr
     local platform = c2sData.data.platform
     local curHardwareCode = tostring(c2sData.data.hardwareCode)
-    local userId = tonumber(playerData.basicInfo.userID)
     local account = playerData.basicInfo.accountName
 
     playerData.basicInfo.userID = userId -- 老版本的还是字符串，这里强制改成数字型
@@ -255,39 +266,28 @@ function PlayerCenter:UserEnter(c2sData, playerData)
     local nowTime = skynet.GetTime()
 
     if self.playerList[userId] then
-        -- 关闭其它Tcp连接
         local oldHardwareCode = tostring(self.playerList[userId].player.basicInfo.hardwareCode)
         local oldNetType = self.playerList[userId].netType
         local oldSocketId = self.playerList[userId].socketId
         local oldAgentId = self.playerList[userId].agentId
 
-        if oldHardwareCode ~= curHardwareCode and "" ~= oldHardwareCode and "" ~= curHardwareCode then
-            log.info(string.format("玩家 %d 登陆设备信息不一致 开始顶号 原设备 %s 当前设备码 %s",
-                userId, oldHardwareCode, curHardwareCode))
+        local sameSocket = oldNetType == netType and oldSocketId == socketId
+        if self:IsPlaying(userId) and not sameSocket then
+            if oldHardwareCode ~= curHardwareCode and "" ~= oldHardwareCode and "" ~= curHardwareCode then
+                log.info(string.format("玩家 %d 登陆设备信息不一致 开始顶号 原设备 %s 当前设备码 %s",
+                    userId, oldHardwareCode, curHardwareCode))
+            end
+            skynet.server.gameServer:SendMsgToUser(userId, "OccuAccount", { exitType = 2 })
+            self:CloseSocket(oldNetType, oldSocketId, oldAgentId)
         end
 
-        skynet.server.gameServer:SendMsgToUser(userId, "OccuAccount", {
-            exitType = 2
-        })
-        self:CloseSocket(oldNetType, oldSocketId, oldAgentId)
-
         log.info(string.format(
-            "玩家 %d socket %d 帐号 %s 重新进入游戏 关闭原 socket %d 当前设备码 %s", userId, socketId,
+            "玩家 %d socket %d 帐号 %s 重新进入游戏 原 socket %d 当前设备码 %s", userId, socketId,
             account, oldSocketId, curHardwareCode))
         self.playerList[userId].player.basicInfo.hardwareCode = curHardwareCode
 
         -- 计算在线时间
         self.playerList[userId].player:CalcGameTime()
-
-        -- 如果是同一天 则增加当天登录时间
-        if skynet.server.common:IsSameDay(self.playerList[userId].player.basicInfo.lastGameTime, nowTime) then
-            -- 这里提前保存下agentId,因为商城要发送消息给客户端,这时玩家新的客房端已经更新了agentId , 如果不更新的化,会找不到对应的玩家.
-            self.playerList[userId].netType = netType
-            self.playerList[userId].socketId = socketId
-            if dataType.NetType_WebSocket == netType then
-                self.playerList[userId].agentId = c2sData.agentId
-            end
-        end
     else
         playerData.basicInfo.hardwareCode = curHardwareCode
         local newPlayer = player.new(userId, playerData)
@@ -299,9 +299,7 @@ function PlayerCenter:UserEnter(c2sData, playerData)
 
     self.playerAccount2UserId[account] = userId
     self.playerList[userId].netType = netType
-    if dataType.NetType_WebSocket == netType then
-        self.playerList[userId].agentId = c2sData.agentId -- websocket需要保存下代理的ID
-    end
+    self.playerList[userId].agentId = c2sData.agentId
     self.playerList[userId].socketId = socketId
     self.playerList[userId].platform = platform
     self.playerList[userId].userId = userId
@@ -314,9 +312,25 @@ function PlayerCenter:UserEnter(c2sData, playerData)
     self.playerList[userId].onlineMailList = {} -- 在线发送的邮件列表
     self.playerList[userId].player:Init(c2sData)
 
-    local player = self.playerList[userId].player
     skynet.server.personal:SetDetail(userId, "isOnline", true, "gameServerId", serverId)
 end
+
+function PlayerCenter:UserEnter(c2sData, playerData)
+    -- 老存档的 ID 可能是字符串，统一转成数字，确保登录和掉线使用同一把锁。
+    local userId = tonumber(playerData.basicInfo.userID)
+    local lock = sessionQueue(self, userId)
+
+    -- 等上一次登录或掉线处理完成后，再切换连接并更新在线状态。
+    -- userEnter 是局部函数，需要显式传入 self。
+    return lock(
+        userEnter,
+        self,
+        userId,
+        c2sData,
+        playerData
+    )
+end
+
 -- 退出平台
 function PlayerCenter:UserExit(userId)
     local netType = self.playerList[userId].netType
@@ -348,22 +362,46 @@ function PlayerCenter:Ping(userId)
     self.playerList[userId].pingTime = skynet.GetTime()
 end
 
--- 掉线
-function PlayerCenter:UserOffline(userId)
-    if not self.playerList[userId] then
-        return
+local function userOffline(self, userId, netType, socketId)
+    local entry = self.playerList[userId]
+    -- 等待期间可能已重登，旧连接的关闭事件和重复通知都应忽略。
+    if not self:IsPlaying(userId) or entry.netType ~= netType or entry.socketId ~= socketId then
+        return false
     end
-    self.playerList[userId].status = self.Status_Offline
-    self.playerList[userId].offlineTime = skynet.GetTime()
-    self.playerList[userId].lastExitTime = skynet.GetTime()
-    skynet.server.redis:hset(redisKeyUrl.GameServerPlayerInfolastExitTime, self.playerList[userId].account,
-        self.playerList[userId].lastExitTime)
+    entry.status = self.Status_Offline
+    entry.offlineTime = skynet.GetTime()
+    entry.lastExitTime = entry.offlineTime
+    skynet.server.redis:hset(redisKeyUrl.GameServerPlayerInfolastExitTime, entry.account, entry.lastExitTime)
 
-    local player = self.playerList[userId].player
     skynet.server.personal:SetDetail(userId, "isOnline", false, "gameServerId", 0)
     skynet.server.playerRecord:Add(userId, dataType.RecordType_2, 0)
     log.info(string.format("玩家 %d 掉线", userId))
+    return true
+end
 
+function PlayerCenter:UserOffline(userId, netType, socketId)
+    -- 已离线的玩家无需排队。排队期间状态可能改变，userOffline 拿到锁后会再次检查。
+    if not self:IsPlaying(userId) then
+        return false
+    end
+
+    -- 兼容只传 userId 的调用。排队前记下当前连接，避免重登后误将新连接下线。
+    if netType == nil and socketId == nil then
+        netType, socketId = self:GetSocketIdForUserID(userId)
+    end
+
+    -- 与 UserEnter 共用同一把锁，等正在进行的登录或掉线处理完成。
+    local lock = sessionQueue(self, userId)
+    local result = lock(
+        userOffline,
+        self,
+        userId,
+        netType,
+        socketId
+    )
+
+    -- 仅本次确实将玩家置为离线时返回 true，心跳超时逻辑据此决定是否关闭连接。
+    return result
 end
 
 -- 获取玩家数据

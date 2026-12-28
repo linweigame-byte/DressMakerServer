@@ -474,6 +474,18 @@ function M.write(id, data, fmt, masking_key)
     write_frame(ws_obj, fmt, data, masking_key)
 end
 
+-- A queued push or reply may outlive its connection. Keep M.write strict for other callers.
+function M.trywrite(id, data, fmt, masking_key)
+    if _isws_closed(id) then
+        return false
+    end
+    local ok, err = pcall(M.write, id, data, fmt, masking_key)
+    if not ok and err ~= socket_error then
+        error(err, 0)
+    end
+    return ok, err
+end
+
 
 function M.ping(id)
     local ws_obj = assert(ws_pool[id])

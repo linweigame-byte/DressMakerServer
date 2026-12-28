@@ -137,9 +137,11 @@ function AccountCenter:CheckOfflineUser()
                         curTime - value.pingTime >= checkPingTimeout then
 
                     log.info(string.format("玩家 %d netType %d Ping超时 %d 秒 强制让玩家掉线 " , userId , value.netType , curTime - value.pingTime))
-                    skynet.server.playerCenter:UserOffline( userId )
-                    skynet.server.playerCenter:CloseSocket( value.netType , value.socketId , value.agentId )
-                    offlineCount = offlineCount + 1
+                    local netType, socketId, agentId = value.netType, value.socketId, value.agentId
+                    if skynet.server.playerCenter:UserOffline(userId, netType, socketId) then
+                        skynet.server.playerCenter:CloseSocket(netType, socketId, agentId)
+                        offlineCount = offlineCount + 1
+                    end
                 end
 
                 --玩家掉线超过指定时间，就进行数据落地
