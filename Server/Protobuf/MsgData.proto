@@ -84,6 +84,11 @@ message C2SLogin
   bytes mobile = 9;                //手机号
   bytes system = 10;              //操作系统
 }
+message PlayerData
+{
+  bool isNewPlayer = 1;
+  int32 accountStatus = 2;
+}
 
 //登录包返回
 message S2CLogin
@@ -102,23 +107,6 @@ message S2COccuAccount
 message S2CDailyReset
 {
   
-}
-
-message PlayerData
-{
-  int32 accountStatus = 1;					//账号状态
-  bool isNewPlayer = 2;
-}
-
-/*----------------------作弊系统----------------------*/
-message C2SCtChangeCoin
-{
-  int64 changedValue = 1;			//改变的数量
-}
-
-message S2CCtChangeCoin
-{
-  int64 targetValue = 1;			//修改后数量
 }
 
 /*----------------------辅助模块----------------------*/
