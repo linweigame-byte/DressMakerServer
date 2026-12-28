@@ -1,9 +1,8 @@
 local StorageSave = {
     {"isEverInit", false, "是否已初始化库存"},
-    -- 布卷记录 {id, rollId, length, startOffset}，长度和起点单位为米。
-    {"allFabrics", {}, "布卷列表"},
-    -- 配饰记录 {id, amount}。
-    {"allAccessories", {}, "配饰列表"},
+    -- length 和 startOffset 的单位为米。
+    {"allFabrics", {}, "布卷：[布料 ID] = {rollId, length, startOffset}"},
+    {"allAccessories", {}, "配饰：[配饰 ID] = 数量"},
 }
 
 return StorageSave

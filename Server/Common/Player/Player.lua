@@ -33,9 +33,12 @@ function Player:InnerData( player )
 
 end
 
---初始化没有的数据
-function Player:InitNoData( player )
-
+-- 存档结构已由 DBData 创建或补齐，各系统自行判断是否需要初始化。
+function Player:InitNoData()
+    skynet.server.resourceSystem:InitPlayer(self)
+    skynet.server.storageSystem:InitPlayer(self)
+    skynet.server.shopSystem:InitPlayer(self)
+    skynet.server.dressMakeSystem:InitPlayer(self)
 end
 
 --初始化没有的Redis数据
@@ -52,7 +55,7 @@ function Player:Init( c2sData )
     local platform = c2sData.data.platform
     local nowTime = skynet.GetTime()
 
-    self:InitNoData( self )
+    self:InitNoData()
 
     --新的一天
     if self.basicInfo.lastLoginTime ~= 0 and not skynet.server.common:IsSameDay(self.basicInfo.lastLoginTime , nowTime ) then
@@ -103,10 +106,6 @@ function Player:Init( c2sData )
         end
     end
 
-    --其他系统的初始化
-    --skynet.server.eliteChallengeSystem:InitPlayer(self)
-
-    --skynet.server.personal:InitData(self)
     if self:IsNewUser() or not skynet.server.redis:exists(string.format(redisKeyUrl.GameServerPersonalDetail, self.userId)) then
         --这里调用初始化个人redis化数据
         skynet.server.personal:InitData(self)
@@ -139,6 +138,7 @@ end
 function Player:DeleteArchive()
     self.gameData = {}
     dbData:Traversal(self.gameData, playerFields.InitGameData)
+    self:InitNoData()
 end
 
 --[[增加登陆历史
@@ -220,4 +220,4 @@ function Player:GetPatrolBoostRatio()
     return ratio
 end
 
-return Player 
+return Player

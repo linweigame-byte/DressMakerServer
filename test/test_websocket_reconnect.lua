@@ -64,7 +64,7 @@ modules["skynet.crypt"] = {
     sha1 = noop, base64encode = function() return "test" end
 }
 
-package.path = "lualib/?.lua;" .. package.path
+package.path = "lualib/?.lua;Server/AllServer/GameServer/?.lua;" .. package.path
 local ws = require "http.websocket"
 local pc = dofile("Server/Common/Player/PlayerCenter.lua")
 modules.PlayerCenter = pc
