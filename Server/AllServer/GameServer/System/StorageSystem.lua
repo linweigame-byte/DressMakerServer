@@ -1,5 +1,6 @@
 local skynet = require "skynet"
 local oo = require "Class"
+require "TableUtility"
 local StorageSystem = oo.class()
 
 function StorageSystem:InitPlayer(player)
@@ -10,20 +11,25 @@ function StorageSystem:InitPlayer(player)
 
     local initial = skynet.server.gameConfig:GetPlayerAllCfg(player, "SValue")
 
+    -- 在副本中合并初始物资，避免配置异常后重试时重复发放。
+    local fabrics = table.deeoCopy(save.allFabrics)
+    local accessories = table.deeoCopy(save.allAccessories)
     for i, id in ipairs(initial.initFabricIds) do
-        local roll = save.allFabrics[id]
+        local roll = fabrics[id]
         if not roll then
             roll = {
                 length = 0,
                 startOffset = 0
             }
-            save.allFabrics[id] = roll
+            fabrics[id] = roll
         end
         roll.length = roll.length + initial.initFabricLengths[i]
     end
     for i, id in ipairs(initial.initAccessoryIds) do
-        save.allAccessories[id] = (save.allAccessories[id] or 0) + initial.initAccessoryAmounts[i]
+        accessories[id] = (accessories[id] or 0) + initial.initAccessoryAmounts[i]
     end
+    save.allFabrics = fabrics
+    save.allAccessories = accessories
     save.isEverInit = true
 end
 
