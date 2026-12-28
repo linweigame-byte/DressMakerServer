@@ -1,0 +1,190 @@
+
+    --local readFile1= assert(io.open("157服登陆玩家.txt"))
+    --local readFile2= assert(io.open("157服已保存的.txt"))
+    --local writeFile= assert(io.open("补偿玩家.txt","w"))
+
+    --[[
+    --获取最新的周赛
+    local curActivityId = 7
+    local redisKey = string.format(redisKeyUrl.GameServerActivityDecoWeekHumanVoteScoreZSet , curActivityId )
+    local rankList = skynet.server.redis:zrevrange(redisKey, 0, 50 , "withscores")
+    rankList = redisKeyUrl:CovertTable(rankList)
+    local newRankList = {}
+    for k, v in pairs(rankList) do
+        local partnerId = k
+        local score = v
+        table.insert(newRankList, { partnerId = partnerId, score = score })
+    end
+
+    table.sort(newRankList, function(a, b)
+        return a.score > b.score
+    end)
+    for k, v in pairs( newRankList ) do
+        log.info(string.format("https://myres.myfreetime.casdk.cn/serverres/home/Images/ActivityDecoWeek/%d/%s_%d.jpg 分数 %d" , curActivityId , v.partnerId , curActivityId , v.score))
+    end
+
+
+
+    --异常加币玩家数据修复
+    local readFile= assert(io.open("异常加速名单.txt"))
+    local writeFile= assert(io.open("未处理的名单.txt","w"))
+
+    while true do
+        local errorData = readFile:read()  
+        if nil == errorData then
+            break
+        end
+
+        local rewardInfo = skynet.server.common:Split(errorData, "|")
+  
+        local account = rewardInfo[1]
+        local payCount = math.floor(tonumber(rewardInfo[2]))              --需要减去的沃克币
+
+        local redisKey = string.format(redisKeyUrl.RouteServerLoginInfoHash , account )
+        if skynet.server.redis:exists( redisKey) then
+            --玩家在线，就不写
+            writeFile:write(errorData)
+        else
+
+            local redisKey = string.format(redisKeyUrl.AccountServerUserList , account )
+            if skynet.server.redis:exists( redisKey) then
+                local dbIndex = skynet.server.redis:hget( redisKey , "DBIndex")
+                local userId = tonumber(skynet.server.redis:hget( redisKey , "UserID"))     --从REDIS中取出来的数据会变成字符串
+                --从玩家表中获取数据
+                local sql = string.format("select GameData->'$.coin' as myCoin ,GameData->'$.clovers' as myClovers,GameData->'$.volute' as myVolue from player where UserID = %d" , userId )
+                local queryData = skynet.server.db:QueryPlayer( dbIndex , sql )
+                log.info(string.format("玩家 %s 充值金额 %d 异常 金币数量 %d 三叶草数量 %d 蜗壳币数量 %d " , account , payCount ,
+                tonumber(queryData[1].myCoin),
+                tonumber(queryData[1].myClovers),
+                tonumber(queryData[1].myVolue) ))
+
+                if queryData[1] and tonumber(queryData[1].myVolue) and tonumber(queryData[1].myVolue) > (payCount * 10) then
+                    if tonumber(queryData[1].myVolue) >= 500000 then
+                        --蜗壳币够，就直接扣除。
+                        local sNum = tonumber(queryData[1].myVolue)
+                        sNum = string.sub(sNum, -3)
+                        local nNum = 0
+                        if tonumber(sNum) <= 100 then
+                            nNum = tonumber(sNum) + 100
+                        else
+                            nNum = tonumber(sNum)
+                        end
+
+                        sql = string.format("update player set GameData = JSON_SET(GameData, '$.volute', %d) where UserID = %d" , nNum , userId )
+                        local queryData1 = skynet.server.db:QueryPlayer( dbIndex , sql )
+                        log.info(string.format("玩家 %s 充值金额 %d 异常蜗壳币数量 %d 成功回退至蜗壳币数量 %d" , account , payCount , tonumber(queryData[1].myVolue) , nNum))
+                    else
+                        log.info(string.format("玩家 %s 充值金额 %d 异常蜗壳币数量 %d 不足50000", account ,  payCount , tonumber(queryData[1].myVolue)))
+                    end
+                end
+   
+            end
+        end
+        --break
+    end
+
+    readFile:close()
+    writeFile:close()
+    ]]
+
+        --[[读取一个服进出的玩家
+    local readFile= assert(io.open("152.txt"))
+    local writeFile= assert(io.open("152服异常关闭.txt","w"))
+    local listAccount = {}
+    while true do
+        local errorData = readFile:read()  
+        if nil == errorData then
+            break
+        end
+  
+        local rewardInfo = skynet.server.common:Split(errorData, " ")
+        if rewardInfo[10] then
+            listAccount[ rewardInfo[10] ] = true
+        end
+        --log.info("11111111111111",skynet.server.common:TableToString(rewardInfo))
+        --break
+    end
+
+    for k, v in pairs(listAccount) do
+        --log.info(k)
+        writeFile:write(k)
+    end
+    ]]
+    
+    --[[
+    local redisKey =  "PayServer:AllPlayerPayAccountZSet"                      --每个玩家充值的金额总和
+    if skynet.server.redis:exists( redisKey ) then
+        skynet.server.redis:del( redisKey )
+    end
+
+    local f = assert(io.open("充值.txt"))
+    while true do
+        local mobile = f:read()  
+        if nil == mobile then
+            break
+        end
+        local rewardInfo = skynet.server.common:Split(mobile, "|")
+        rewardInfo[2] = string.sub(rewardInfo[2] , 1,-2 )
+        skynet.server.redis:zadd( redisKey , tonumber(rewardInfo[1]), rewardInfo[2])
+    end
+
+    f:close()
+    ]]
+    
+
+    --[[
+    local redisKey = redisKeyUrl.AccountServerOldIOSPlayerSet
+    if skynet.server.redis:exists( redisKey ) then
+        skynet.server.redis:del( redisKey )
+    end
+
+    local f = assert(io.open("old_players.txt"))
+    while true do
+        local mobile = f:read()  
+        if nil == mobile then
+            break
+        end
+
+        mobile = string.sub(mobile , 1,-2 )
+        log.info("11111111111",redisKey, mobile)
+        skynet.server.redis:sadd( redisKey , mobile)
+    end
+
+    f:close()
+    ]]
+    
+    --[[
+    local f = assert(io.open("test.txt"))
+
+    local accountList = {}
+    while true do
+        local source = f:read()  
+        if nil == source then
+            break
+        end
+        log.info("读取玩家数据 " , source)
+        table.insert(accountList , source)
+        --local redisKey = string.format( redisKeyUrl.accountMailList , source )
+        --skynet.server.redis:set( redisKey , false )
+        --skynet.server.redis:expire( redisKey , 2592000)
+    end
+
+    f:close()
+    ]]
+
+    --[[
+    local account = "rl191"
+    local redisKey = string.format(redisKeyUrl.AccountServerUserList , account )
+    if skynet.server.redis:exists( redisKey) then
+        local dbIndex = skynet.server.redis:hget( redisKey , "DBIndex")
+        local userId = tonumber(skynet.server.redis:hget( redisKey , "UserID"))     --从REDIS中取出来的数据会变成字符串
+
+        --从玩家表中获取数据
+        local sql = string.format(sqlUrl.queryAccountFromPlayer , userId )
+        local queryData = skynet.server.db:QueryPlayer( dbIndex , sql )
+        queryData = queryData[1]
+
+        local basicInfo =  json:decode(queryData.BasicInfo)
+        local gameData =  json:decode(queryData.GameData)
+    end
+    ]]

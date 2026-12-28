@@ -1,0 +1,76 @@
+[:00000002][21:34:41][SKYNET] LAUNCH snlua bootstrap
+[:00000003][21:34:41][SKYNET] LAUNCH snlua launcher
+[:00000004][21:34:41][SKYNET] LAUNCH snlua cdummy
+[:00000005][21:34:41][SKYNET] LAUNCH harbor 0 4
+[:00000006][21:34:41][SKYNET] LAUNCH snlua datacenterd
+[:00000007][21:34:41][SKYNET] LAUNCH snlua service_mgr
+[:00000008][21:34:41][SKYNET] LAUNCH snlua Start
+[:00000009][21:34:41][SKYNET] LAUNCH snlua clusterd
+[:0000000a][21:34:41][SKYNET] LAUNCH snlua Logger
+[:00000008][21:34:41][ info ] 开始加载配置
+[:00000008][21:34:41][ info ] 结束加载配置
+[:00000008][21:34:41][ info ] 开始加载JSON配置
+[:00000008][21:34:41][ info ] 结束加载JSON配置
+[:00000008][21:34:41][ info ] 开始加载ProtoBuf
+[:00000008][21:34:41][ info ] 结束加载ProtoBuf
+[:00000008][21:34:41][ info ] Redis 数据库连接成功 信息 IP地址 192.168.10.231 端口 6379
+[:00000008][21:34:41][ info ] 数据库 caifeng_game 启动成功  主机 192.168.10.231 端口 3306
+[:00000008][21:34:41][ info ] 开始同步IP黑名单
+[:00000008][21:34:41][ info ] 成功同步IP黑名单 数量 0
+[:00000008][21:34:41][ info ] 程序模块初始化完成
+[:00000008][21:34:41][ info ] 获取当前服务器配置完成
+[:0000000b][21:34:41][SKYNET] LAUNCH snlua HttpSocket 0.0.0.0 33010
+[:00000008][21:34:41][ info ] Http模块初始化完成
+[:0000000c][21:34:41][SKYNET] LAUNCH snlua HttpSocket agent http
+[:0000000d][21:34:41][SKYNET] LAUNCH snlua TcpSocket 0.0.0.0 0
+[:0000000e][21:34:41][SKYNET] LAUNCH snlua HttpSocket agent http
+[:00000008][21:34:41][ info ] Tcp模块初始化完成
+[:0000000f][21:34:41][SKYNET] LAUNCH snlua WebSocket 0.0.0.0 0
+[:00000010][21:34:41][SKYNET] LAUNCH snlua HttpSocket agent http
+[:00000011][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 1
+[:00000012][21:34:41][SKYNET] LAUNCH snlua HttpSocket agent http
+[:00000013][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 2
+[:00000014][21:34:41][SKYNET] LAUNCH snlua HttpSocket agent http
+[:0000000b][21:34:41][SKYNET] 服务器 0.0.0.0 监听端口 33010 协议 http
+[:00000015][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 3
+[:00000016][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 4
+[:00000017][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 5
+[:00000018][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 6
+[:00000019][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 7
+[:0000001a][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 8
+[:0000001b][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 9
+[:0000001c][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 10
+[:0000001d][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 11
+[:0000001e][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 12
+[:0000001f][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 13
+[:00000020][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 14
+[:00000021][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 15
+[:00000022][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 16
+[:00000023][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 17
+[:00000024][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 18
+[:00000025][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 19
+[:00000026][21:34:41][SKYNET] LAUNCH snlua WebSocket agent 20
+[:0000000f][21:34:41][SKYNET] Listen websocket port 9948 protocol:ws
+[:00000008][21:34:41][ info ] WebSocket模块初始化完成
+[:00000009][21:34:41][SKYNET] Register [RouteServer_10] :00000008
+[:00000027][21:34:41][SKYNET] LAUNCH snlua gate
+[:00000027][21:34:41][SKYNET] Listen on 192.168.10.231:30010
+[:00000008][21:34:41][ info ] 载入集群节点配置完成
+[:00000008][21:34:41][ info ] 服务器成功开启
+[:00000002][21:34:41][SKYNET] KILL self
+[:00000028][21:34:41][SKYNET] LAUNCH snlua clustersender CenterServer_0 localhost.localdomain7197 192.168.10.231 30000
+[:00000009][21:34:41][SKYNET] socket accept from 192.168.10.231:39056
+[:00000029][21:34:41][SKYNET] LAUNCH snlua clusteragent 9 39 8
+[:00000008][21:34:41][ info ] 集群服 执行命令 1102 返回消息状态 0 
+[:00000008][21:34:41][ info ] 接收同步服务器配置
+[:00000008][21:34:41][ info ] 集群服 执行命令 1103 返回消息状态 0 
+[:00000008][21:34:41][ info ] 集群服务器 RouteServer_10 向中心服注册成功
+[:00000008][21:34:41][ info ] 集群服 执行命令 1102 返回消息状态 0 
+[:00000008][21:34:49][ info ] 集群服 执行命令 1102 返回消息状态 0 
+[:00000008][21:34:49][ info ] 接收同步服务器配置
+[:00000008][21:34:49][ info ] 集群服 执行命令 1103 返回消息状态 0 
+[:00000008][21:34:49][ info ] 集群服 执行命令 1102 返回消息状态 0 
+[:00000008][21:35:11][ info ] 集群服 执行命令 1102 返回消息状态 0 
+[:00000008][21:35:19][ info ] 集群服 执行命令 1102 返回消息状态 0 
+[:00000008][21:35:41][ info ] 集群服 执行命令 1102 返回消息状态 0 
+[:00000008][21:35:49][ info ] 集群服 执行命令 1102 返回消息状态 0 

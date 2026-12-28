@@ -1,0 +1,2 @@
+redis重新命名 rename AccountServer:DBInfor:UserList:Apple:6027941991807963136 AccountServer:DBInfor:UserList:Apple:6027941991807963136
+FLUSHALL 清除所有KEY（慎用）

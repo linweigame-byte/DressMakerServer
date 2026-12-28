@@ -1,0 +1,31 @@
+GameName= "xxy"
+
+DBInfoConfig=
+{
+    host="192.168.50.120",
+	port=3306,
+	user="root", 
+	password="123456",
+	playerTableCount = 2,
+} 
+
+RedisConfig=
+{
+    host="192.168.50.120",
+	port=6379,
+	dbIndex = 0,
+}
+
+WebConfig =
+{
+    host="192.168.50.120",
+	port=80,       --线上端口修改为9821
+}
+
+BasicConfig =
+{
+    isOnline = false,					--是否正式服
+    isAudit = false,					 --是否开启审核
+	domain = "www.qq.com",   		--websocket域名 ws://freetimetest.myfreetimecdn.skydreams.cn/
+	isTest = true					--是否是测试服
+}

@@ -1,0 +1,150 @@
+[:01000002] LAUNCH snlua bootstrap
+[:01000003] LAUNCH snlua launcher
+[:01000004] LAUNCH snlua cmaster
+[:01000004] master listen socket 0.0.0.0:2013
+[:01000005] LAUNCH snlua cslave
+[:01000005] slave connect to master 127.0.0.1:2013
+[:01000004] connect from 127.0.0.1:36350 4
+[:01000006] LAUNCH harbor 1 16777221
+[:01000004] Harbor 1 (fd=4) report 127.0.0.1:2526
+[:01000005] Waiting for 0 harbors
+[:01000005] Shakehand ready
+[:01000007] LAUNCH snlua datacenterd
+[:01000008] LAUNCH snlua service_mgr
+[:01000009] LAUNCH snlua main
+[:01000009] Server start
+[:0100000a] LAUNCH snlua protoloader
+[:0100000b] LAUNCH snlua console
+[:0100000b] lua call [0 to :100000b : 0 msgsz = 56] error : [31m./lualib/skynet.lua:837: ./lualib/skynet.lua:327: ./lualib/skynet/socket.lua:349: assertion failed!
+stack traceback:
+	[C]: in function 'assert'
+	./lualib/skynet/socket.lua:349: in function 'skynet.socket.readline'
+	./service/console.lua:16: in upvalue 'f'
+	./lualib/skynet.lua:252: in function <./lualib/skynet.lua:251>
+stack traceback:
+	[C]: in function 'assert'
+	./lualib/skynet.lua:837: in function 'skynet.dispatch_message'[0m
+[:0100000c] LAUNCH snlua debug_console 8000
+[:0100000c] Start debug console at 127.0.0.1:8000
+[:0100000d] LAUNCH snlua simpledb
+[:0100000e] LAUNCH snlua watchdog
+[:0100000f] LAUNCH snlua gate
+[:0100000f] Listen on 0.0.0.0:8888
+[:01000009] Watchdog listen on 8888
+[:01000009] KILL self
+[:01000002] KILL self
+[:01000002] LAUNCH snlua bootstrap
+[:01000003] LAUNCH snlua launcher
+[:01000004] LAUNCH snlua cmaster
+[:01000004] master listen socket 0.0.0.0:2013
+[:01000005] LAUNCH snlua cslave
+[:01000005] slave connect to master 127.0.0.1:2013
+[:01000004] connect from 127.0.0.1:36384 4
+[:01000006] LAUNCH harbor 1 16777221
+[:01000004] Harbor 1 (fd=4) report 127.0.0.1:2526
+[:01000005] Waiting for 0 harbors
+[:01000005] Shakehand ready
+[:01000007] LAUNCH snlua datacenterd
+[:01000008] LAUNCH snlua service_mgr
+[:01000009] LAUNCH snlua main
+[:01000009] Server start
+[:0100000a] LAUNCH snlua protoloader
+[:0100000b] LAUNCH snlua console
+[:0100000c] LAUNCH snlua debug_console 8000
+[:0100000b] lua call [0 to :100000b : 0 msgsz = 56] error : [31m./lualib/skynet.lua:837: ./lualib/skynet.lua:327: ./lualib/skynet/socket.lua:349: assertion failed!
+stack traceback:
+	[C]: in function 'assert'
+	./lualib/skynet/socket.lua:349: in function 'skynet.socket.readline'
+	./service/console.lua:16: in upvalue 'f'
+	./lualib/skynet.lua:252: in function <./lualib/skynet.lua:251>
+stack traceback:
+	[C]: in function 'assert'
+	./lualib/skynet.lua:837: in function 'skynet.dispatch_message'[0m
+[:0100000c] Start debug console at 127.0.0.1:8000
+[:0100000d] LAUNCH snlua simpledb
+[:0100000e] LAUNCH snlua watchdog
+[:0100000f] LAUNCH snlua gate
+[:0100000f] Listen on 0.0.0.0:8888
+[:01000009] Watchdog listen on 8888
+[:01000009] KILL self
+[:01000002] KILL self
+[:01000002] LAUNCH snlua bootstrap
+[:01000003] LAUNCH snlua launcher
+[:01000004] LAUNCH snlua cmaster
+[:01000004] master listen socket 0.0.0.0:2013
+[:01000005] LAUNCH snlua cslave
+[:01000005] slave connect to master 127.0.0.1:2013
+[:01000004] connect from 127.0.0.1:43254 4
+[:01000006] LAUNCH harbor 1 16777221
+[:01000004] Harbor 1 (fd=4) report 127.0.0.1:2526
+[:01000005] Waiting for 0 harbors
+[:01000005] Shakehand ready
+[:01000007] LAUNCH snlua datacenterd
+[:01000008] LAUNCH snlua service_mgr
+[:01000009] LAUNCH snlua main
+[:01000009] Server start
+[:0100000a] LAUNCH snlua protoloader
+[:0100000b] LAUNCH snlua console
+[:0100000c] LAUNCH snlua debug_console 8000
+[:0100000b] lua call [0 to :100000b : 0 msgsz = 56] error : [31m./lualib/skynet.lua:837: ./lualib/skynet.lua:327: ./lualib/skynet/socket.lua:349: assertion failed!
+stack traceback:
+	[C]: in function 'assert'
+	./lualib/skynet/socket.lua:349: in function 'skynet.socket.readline'
+	./service/console.lua:16: in upvalue 'f'
+	./lualib/skynet.lua:252: in function <./lualib/skynet.lua:251>
+stack traceback:
+	[C]: in function 'assert'
+	./lualib/skynet.lua:837: in function 'skynet.dispatch_message'[0m
+[:0100000c] Start debug console at 127.0.0.1:8000
+[:0100000d] LAUNCH snlua simpledb
+[:0100000e] LAUNCH snlua watchdog
+[:0100000f] LAUNCH snlua gate
+[:0100000f] Listen on 0.0.0.0:8888
+[:01000009] Watchdog listen on 8888
+[:01000009] KILL self
+[:01000002] KILL self
+Need a config file. Please read skynet wiki : https://github.com/cloudwu/skynet/wiki/Config
+usage: skynet configfilename
+Need a config file. Please read skynet wiki : https://github.com/cloudwu/skynet/wiki/Config
+usage: skynet configfilename
+Need a config file. Please read skynet wiki : https://github.com/cloudwu/skynet/wiki/Config
+usage: skynet configfilename
+Need a config file. Please read skynet wiki : https://github.com/cloudwu/skynet/wiki/Config
+usage: skynet configfilename
+Need a config file. Please read skynet wiki : https://github.com/cloudwu/skynet/wiki/Config
+usage: skynet configfilename
+[:01000002] LAUNCH snlua bootstrap
+[:01000003] LAUNCH snlua launcher
+[:01000004] LAUNCH snlua cmaster
+[:01000004] master listen socket 0.0.0.0:2013
+[:01000005] LAUNCH snlua cslave
+[:01000005] slave connect to master 127.0.0.1:2013
+[:01000004] connect from 127.0.0.1:43574 4
+[:01000006] LAUNCH harbor 1 16777221
+[:01000004] Harbor 1 (fd=4) report 127.0.0.1:2526
+[:01000005] Waiting for 0 harbors
+[:01000005] Shakehand ready
+[:01000007] LAUNCH snlua datacenterd
+[:01000008] LAUNCH snlua service_mgr
+[:01000009] LAUNCH snlua main
+[:01000009] Server start
+[:0100000a] LAUNCH snlua protoloader
+[:0100000b] LAUNCH snlua console
+[:0100000c] LAUNCH snlua debug_console 8000
+[:0100000b] lua call [0 to :100000b : 0 msgsz = 56] error : [31m./lualib/skynet.lua:837: ./lualib/skynet.lua:327: ./lualib/skynet/socket.lua:349: assertion failed!
+stack traceback:
+	[C]: in function 'assert'
+	./lualib/skynet/socket.lua:349: in function 'skynet.socket.readline'
+	./service/console.lua:16: in upvalue 'f'
+	./lualib/skynet.lua:252: in function <./lualib/skynet.lua:251>
+stack traceback:
+	[C]: in function 'assert'
+	./lualib/skynet.lua:837: in function 'skynet.dispatch_message'[0m
+[:0100000c] Start debug console at 127.0.0.1:8000
+[:0100000d] LAUNCH snlua simpledb
+[:0100000e] LAUNCH snlua watchdog
+[:0100000f] LAUNCH snlua gate
+[:0100000f] Listen on 0.0.0.0:8888
+[:01000009] Watchdog listen on 8888
+[:01000009] KILL self
+[:01000002] KILL self

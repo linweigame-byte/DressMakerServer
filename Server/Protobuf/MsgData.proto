@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+/*
+索引定制规则
+六位数组成，头部三位为系统id，后三位为系统功能id例如，XXXSystem用105，XXX功能为107
+那么enum就是 XXXSystemXXX功能 = 105107;  
+999xxx用于作弊器指令
+900xxx-998xxx用于资源更新
+*/
+
+enum MsgType
+{
+  GameInit = 0;		//初始命令
+  
+  Test = 1000;    //测试指令
+  
+  /*----------------------系统相关--------------------*/
+  
+  Ping = 1001;      //心跳包
+  Login = 1002;     //登录
+  OccuAccount = 1003;		//顶号
+  DailyReset = 1004;		//每日重置
+  WeeklyReset = 1005;		//每周重置
+  MonthlyReset = 1006;  //每月重置
+  DeleteArchive = 1007;			//删档
+  WatchAD = 1008;				//看广告申请
+  AccountStatusChange = 1009;		//账号状态变化
+  
+  /*----------------------作弊系统----------------------*/
+  CtChangeCoin = 999001;    //作弊器 修改金币
+}
+
+//初始化消息数据
+message InitMsgData
+{
+  
+}
+
+//客户端请求服务器包头数据
+message C2SMsgData
+{
+  int32 cmd = 1;   //消息ID
+  bytes data = 2;   //消息数据
+}
+
+//服务器请求客户端包头数据
+message S2CMsgData
+{
+  int32 code = 1;    //返回Code
+  bytes desc = 2;    //返回信息描述
+  int32 cmd = 3;    //消息ID
+  bytes data = 4;   //消息数据
+}
+
+//空消息或者空返回
+message ProtoEmptyData
+{
+
+}
+
+//Ping包消息
+message C2SPing
+{
+}
+
+//Ping包返回
+message S2CPing
+{
+  int32 intvalue = 1;
+  bytes strvalue = 2;
+}
+
+//登录包信息
+message C2SLogin
+{
+  bytes platform = 1;              //"Apple"-苹果 "Wechat"-微信
+  bytes loginAccount = 2;          //帐号,微信登陆直接传 openid
+  bytes loginToken = 3;          //登陆Token (详情参考上面)
+  int32 version = 4;                 //App版本
+  bytes hardwareCode = 5;         //硬件识别码
+  bytes channel = 6;               //渠道(废弃)
+  bytes gameCgi = 7;             //游戏cgi
+  bytes configType = 8;          //配置类型 "Main" , "A" , "B"
+  bytes mobile = 9;                //手机号
+  bytes system = 10;              //操作系统
+}
+
+//登录包返回
+message S2CLogin
+{
+  int32 userId = 1;                                    //用户id
+  bytes account = 2;                                    //用户名
+  PlayerData playerData = 3;                                    //玩家数据
+  int64 serverTime = 4;                                  //服务器时间
+}
+
+message S2COccuAccount
+{
+  
+}
+
+message S2CDailyReset
+{
+  
+}
+
+message PlayerData
+{
+  int32 accountStatus = 1;					//账号状态
+  bool isNewPlayer = 2;
+}
+
+/*----------------------作弊系统----------------------*/
+message C2SCtChangeCoin
+{
+  int64 changedValue = 1;			//改变的数量
+}
+
+message S2CCtChangeCoin
+{
+  int64 targetValue = 1;			//修改后数量
+}
+
+/*----------------------辅助模块----------------------*/
+message ProtoInt2BoolPair
+{
+  int32 key = 1;
+  bool value = 2;
+}
+
+message ProtoInt2LongPair
+{
+  int32 key = 1;
+  int64 value = 2;
+}
+
+message ProtoInt2IntPair
+{
+  int32 key = 1;
+  int32 value = 2;
+}
+
+message ProtoString2IntPair
+{
+  string key = 1;
+  int32 value = 2;
+}

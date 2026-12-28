@@ -1,0 +1,16 @@
+root = "./"
+ConfigPath = root.."Server/Config/ServerCofing/?.lua;"..root.."Server/Config/GameCofing/?.lua;"
+LibPath = root.."Server/Lib/?.lua;"..root.."Server/Lib/Cluster/?.lua;"..root.."Server/Lib/DB/?.lua;"..root.."Server/Lib/Http/?.lua;"..root.."Server/Lib/Log/?.lua;"..root.."Server/Lib/Tcp/?.lua;"
+CommonPath = root.."Server/Common/?.lua;"..root.."Server/Common/Player/?.lua;"
+ServerPath = root.."Server/?.lua;"..root.."Server/AllServer/?.lua;"
+CenterServerPath = root.."Server/AllServer/CenterServer/?.lua;"
+RouteServerPath = root.."Server/AllServer/RouteServer/?.lua;"
+MonitorServerPath= root.."Server/AllServer/MonitorServer/?.lua;"
+PayServerPath= root.."Server/AllServer/PayServer/?.lua;"
+GameServerPath = root.."Server/AllServer/GameServer/?.lua;"
+AllServerPath = CenterServerPath..RouteServerPath..MonitorServerPath..PayServerPath..GameServerPath
+luaservice = root.."service/?.lua;"..root.."test/?.lua;"..root.."examples/?.lua;"..root.."test/?/init.lua;"..ConfigPath..LibPath..CommonPath..ServerPath..AllServerPath
+lualoader = root .. "lualib/loader.lua"
+lua_path = root.."lualib/?.lua;"..root.."lualib/?/init.lua;"..ConfigPath..LibPath..CommonPath..ServerPath..AllServerPath
+lua_cpath = root .. "luaclib/?.so"
+snax = root.."examples/?.lua;"..root.."test/?.lua"

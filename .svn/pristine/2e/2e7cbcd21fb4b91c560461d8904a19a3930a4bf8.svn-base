@@ -1,0 +1,19 @@
+thread = 4
+mqueue = 256
+cpath = "./cservice/?.so"
+
+--daemon = "./skynet.pid" -- 后台时才启用日志
+my_logger = true
+logger   = "Logger" -- 日志服务名
+logpath = "Log"
+logservice = "snlua"
+log_debug = true      -- 记录 debug 类型
+
+--logger     = nil 
+harbor = 5
+address = "127.0.0.1:2527"
+master = "127.0.0.1:2013"
+start = "Logger"
+--start = "logserver"
+luaservice ="./service/?.lua;./test/?.lua;./examples/?.lua;./Server/Lib/Log/?.lua"
+snax = "./examples/?.lua;./test/?.lua"
