@@ -28,5 +28,22 @@ function StorageSystem:InitPlayer(player)
     save.isEverInit = true
 end
 
+function StorageSystem:GetLoginData(player)
+    local save = player.gameData.storageSave
+    local fabrics, accessories = {}, {}
+    for id, roll in pairs(save.allFabrics) do
+        fabrics[#fabrics + 1] = {
+            fabricId = id,
+            rollId = roll.rollId,
+            length = roll.length,
+            startOffset = roll.startOffset
+        }
+    end
+    for id, amount in pairs(save.allAccessories) do
+        accessories[#accessories + 1] = {key = id, value = amount}
+    end
+    return {fabrics = fabrics, accessories = accessories}
+end
+
 skynet.server.storageSystem = StorageSystem
 return StorageSystem

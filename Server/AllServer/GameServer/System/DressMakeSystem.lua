@@ -1,5 +1,6 @@
 local skynet = require "skynet"
 local oo = require "Class"
+local tableUtility = require "TableUtility"
 local DressMakeSystem = oo.class()
 
 local function updateUnlockedStyles(definitions, unlocked)
@@ -24,6 +25,16 @@ function DressMakeSystem:InitPlayer(player)
     updateUnlockedStyles(config:GetPlayerAllCfg(player, "SkirtDefinition"), save.allUnlockedSkirts)
     updateUnlockedStyles(config:GetPlayerAllCfg(player, "SleeveDefinition"), save.allUnlockedSleeves)
     save.isEverInit = true
+end
+
+function DressMakeSystem:GetLoginData(player)
+    local save = player.gameData.dressMakeSave
+    return {
+        unlockedBodiceIds = tableUtility:TableKeys(save.allUnlockedBodices),
+        unlockedCollarIds = tableUtility:TableKeys(save.allUnlockedCollars),
+        unlockedSkirtIds = tableUtility:TableKeys(save.allUnlockedSkirts),
+        unlockedSleeveIds = tableUtility:TableKeys(save.allUnlockedSleeves)
+    }
 end
 
 skynet.server.dressMakeSystem = DressMakeSystem

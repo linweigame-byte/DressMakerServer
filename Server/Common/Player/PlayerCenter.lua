@@ -473,13 +473,15 @@ function PlayerCenter:GetLoginInfo(userId)
     userData.account = player.basicInfo.accountName
     userData.serverTime = skynet.GetTime()
 
-    -- 存档数据
-    local playerData = {};
-    playerData.isNewPlayer = player.basicInfo.isNewPlayer
-    -- accountStatus
-    playerData.accountStatus = player.basicInfo.accountStatus
-
-    userData.playerData = playerData
+    -- 各系统只组装登录时需要下发的数据。
+    userData.playerData = {
+        isNewPlayer = player.basicInfo.isNewPlayer,
+        accountStatus = player.basicInfo.accountStatus,
+        resourceLoginData = skynet.server.resourceSystem:GetLoginData(player),
+        storageLoginData = skynet.server.storageSystem:GetLoginData(player),
+        shopLoginData = skynet.server.shopSystem:GetLoginData(player),
+        dressMakeLoginData = skynet.server.dressMakeSystem:GetLoginData(player)
+    }
 
     local curDetail = skynet.server.personal:GetDetail(userId)
 

@@ -84,10 +84,54 @@ message C2SLogin
   bytes mobile = 9;                //手机号
   bytes system = 10;              //操作系统
 }
+
+//各系统登录时下发的初始数据
 message PlayerData
 {
   bool isNewPlayer = 1;
   int32 accountStatus = 2;
+  ResourceLoginData resourceLoginData = 3;
+  StorageLoginData storageLoginData = 4;
+  ShopLoginData shopLoginData = 5;
+  DressMakeLoginData dressMakeLoginData = 6;
+}
+
+//资源系统登录数据
+message ResourceLoginData
+{
+  int32 coin = 1;    //金币数量
+}
+
+//仓库系统登录数据
+message StorageLoginData
+{
+  repeated FabricStock fabrics = 1;                 //布卷库存
+  repeated ProtoString2IntPair accessories = 2;     //配饰 ID 和数量
+}
+
+//单卷布料库存
+message FabricStock
+{
+  string fabricId = 1;      //布料 ID
+  string rollId = 2;        //布卷 ID
+  double length = 3;        //剩余长度（米）
+  double startOffset = 4;   //布卷起点偏移（米）
+}
+
+//商店系统登录数据
+message ShopLoginData
+{
+  repeated string unlockedFabricIds = 1;      //已解锁的布料 ID
+  repeated string unlockedAccessoryIds = 2;   //已解锁的配饰 ID
+}
+
+//制衣系统登录数据
+message DressMakeLoginData
+{
+  repeated string unlockedBodiceIds = 1;   //已解锁的衣身 ID
+  repeated string unlockedCollarIds = 2;   //已解锁的领口 ID
+  repeated string unlockedSkirtIds = 3;    //已解锁的裙摆 ID
+  repeated string unlockedSleeveIds = 4;   //已解锁的袖子 ID
 }
 
 //登录包返回

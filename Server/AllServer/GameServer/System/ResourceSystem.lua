@@ -15,5 +15,9 @@ function ResourceSystem:InitPlayer(player)
     save.isEverInit = true
 end
 
+function ResourceSystem:GetLoginData(player)
+    return {coin = player.gameData.resourceSave.coin}
+end
+
 skynet.server.resourceSystem = ResourceSystem
 return ResourceSystem

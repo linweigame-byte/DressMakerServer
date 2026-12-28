@@ -1,5 +1,6 @@
 local skynet = require "skynet"
 local oo = require "Class"
+local tableUtility = require "TableUtility"
 local ShopSystem = oo.class()
 
 local function updateUnlockedProducts(catalog, unlocked, firstInit)
@@ -24,6 +25,14 @@ function ShopSystem:InitPlayer(player)
     updateUnlockedProducts(config:GetPlayerAllCfg(player, "Fabric"), save.allUnlockedFabrics, not save.isEverInit)
     updateUnlockedProducts(config:GetPlayerAllCfg(player, "Accessory"), save.allUnlockedAccessories, not save.isEverInit)
     save.isEverInit = true
+end
+
+function ShopSystem:GetLoginData(player)
+    local save = player.gameData.shopSave
+    return {
+        unlockedFabricIds = tableUtility:TableKeys(save.allUnlockedFabrics),
+        unlockedAccessoryIds = tableUtility:TableKeys(save.allUnlockedAccessories)
+    }
 end
 
 skynet.server.shopSystem = ShopSystem
