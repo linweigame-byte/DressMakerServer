@@ -14,7 +14,6 @@ function StorageSystem:InitPlayer(player)
         local roll = save.allFabrics[id]
         if not roll then
             roll = {
-                rollId = string.format("%d:init:%s", player.basicInfo.userID, id),
                 length = 0,
                 startOffset = 0
             }
@@ -34,7 +33,6 @@ function StorageSystem:GetLoginData(player)
     for id, roll in pairs(save.allFabrics) do
         fabrics[#fabrics + 1] = {
             fabricId = id,
-            rollId = roll.rollId,
             length = roll.length,
             startOffset = roll.startOffset
         }

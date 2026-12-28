@@ -18,7 +18,7 @@ require "System.DressMakeSystem"
 local data = {
     resourceSave = {isEverInit = true, coin = 123},
     storageSave = {
-        allFabrics = {CottonDarkGrey = {rollId = "roll-1", length = 2.5, startOffset = 0.5}},
+        allFabrics = {CottonDarkGrey = {length = 2.5, startOffset = 0.5}},
         allAccessories = {["Button Round A White"] = 3}
     },
     shopSave = {
@@ -45,7 +45,7 @@ assert(first.isNewPlayer and first.accountStatus == 1 and not info.isNewPlayer)
 assert(first.resourceLoginData.coin == 123 and first.resourceLoginData.isEverInit == nil)
 local storage = first.storageLoginData
 local roll, item = storage.fabrics[1], storage.accessories[1]
-assert(roll.fabricId == "CottonDarkGrey" and roll.rollId == "roll-1" and roll.length == 2.5 and roll.startOffset == 0.5)
+assert(roll.fabricId == "CottonDarkGrey" and roll.length == 2.5 and roll.startOffset == 0.5)
 assert(item.key == "Button Round A White" and item.value == 3)
 local shop, dress = first.shopLoginData, first.dressMakeLoginData
 assert(#shop.unlockedFabricIds == 2 and shop.unlockedFabricIds[1] ~= shop.unlockedFabricIds[2])

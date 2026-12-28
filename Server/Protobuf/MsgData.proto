@@ -113,7 +113,7 @@ message StorageLoginData
 message FabricStock
 {
   string fabricId = 1;      //布料 ID
-  string rollId = 2;        //布卷 ID
+  reserved 2;
   double length = 3;        //剩余长度（米）
   double startOffset = 4;   //布卷起点偏移（米）
 }

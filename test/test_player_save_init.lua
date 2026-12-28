@@ -56,9 +56,9 @@ local function checkNew(data)
     end
     assert(data.resourceSave.coin == 400)
     local fabrics, accessories = data.storageSave.allFabrics, data.storageSave.allAccessories
-    assert(count(fabrics) == 2 and fabrics.CottonDarkGrey.rollId ~= fabrics.LinenCoolGrey.rollId)
+    assert(count(fabrics) == 2 and fabrics.CottonDarkGrey and fabrics.LinenCoolGrey)
     for _, fabric in pairs(fabrics) do
-        assert(fabric.id == nil and fabric.rollId and fabric.length == 3 and fabric.startOffset == 0)
+        assert(count(fabric) == 2 and fabric.length == 3 and fabric.startOffset == 0)
     end
     assert(count(accessories) == 2 and accessories["Button Round A White"] == 5 and accessories["Button Round A Black"] == 5)
     local shop, dress = data.shopSave, data.dressMakeSave
@@ -117,7 +117,7 @@ local second = loadPlayer({userID = 2, accountName = "second"}, {})
 local other = second.gameData
 assert(not other.resourceSave.isEverInit and other.resourceSave.coin == 0)
 second:Init(request)
-assert(other.storageSave.allFabrics.CottonDarkGrey.rollId ~= data.storageSave.allFabrics.CottonDarkGrey.rollId)
+assert(other.storageSave.allFabrics.CottonDarkGrey ~= data.storageSave.allFabrics.CottonDarkGrey)
 
 -- 冷读已消费的存档：不补金币和库存，不重复发商品，保留有效款式并补新款。
 data.resourceSave.coin = 0
@@ -132,7 +132,7 @@ assert(saved.shopSave.allUnlockedFabrics.missing)
 instance:Init(request)
 assert(saved.resourceSave.coin == 0 and next(saved.storageSave.allAccessories) == nil)
 local kept = saved.storageSave.allFabrics.CottonDarkGrey
-assert(kept.rollId == roll.rollId and kept.startOffset == 0.5 and kept.length == 2.5)
+assert(kept.startOffset == 0.5 and kept.length == 2.5)
 assert(count(saved.shopSave.allUnlockedFabrics) == 1 and saved.shopSave.allUnlockedFabrics.Burlap)
 checkUnlocks(saved.dressMakeSave.allUnlockedBodices, config.BodiceDefinition, 4)
 checkNew(other)
@@ -141,7 +141,7 @@ checkNew(other)
 local partial = loadPlayer(info, {
     resourceSave = {coin = 50},
     storageSave = {
-        allFabrics = {CottonDarkGrey = {rollId = "old", length = 1.5, startOffset = 0.25}},
+        allFabrics = {CottonDarkGrey = {length = 1.5, startOffset = 0.25}},
         allAccessories = {["Button Round A White"] = 2},
     },
 })
@@ -152,7 +152,7 @@ local again = reloaded.gameData
 assert(again.resourceSave.coin == 450)
 local stock = again.storageSave
 assert(count(stock.allFabrics) == 2 and stock.allFabrics.CottonDarkGrey.length == 4.5)
-assert(stock.allFabrics.CottonDarkGrey.rollId == "old" and stock.allFabrics.CottonDarkGrey.startOffset == 0.25)
+assert(stock.allFabrics.CottonDarkGrey.startOffset == 0.25)
 assert(count(stock.allAccessories) == 2 and stock.allAccessories["Button Round A White"] == 7)
 
 -- 在线重连复用玩家数据，不重复发放物资。
