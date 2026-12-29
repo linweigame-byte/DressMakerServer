@@ -46,7 +46,10 @@ ErrorInfo.ErrorCode = {
 
     -- 商店
     ProductLocked = 2101, -- 商品未解锁
-    CoinNotEnough = 2102 -- 金币不足
+    CoinNotEnough = 2102, -- 金币不足
+
+    -- 仓库
+    FabricNotEnough = 2104 -- 布料不存在或剩余长度不足
 }
 
 -- 消息提示
@@ -89,5 +92,6 @@ ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.UserPlaying] = "用户游戏中"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.AlreadyCreateAccount] = "该设备已经注册过帐号"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.ProductLocked] = "商品尚未解锁"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.CoinNotEnough] = "金币不足"
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.FabricNotEnough] = "布料不存在或剩余长度不足"
 
 return ErrorInfo

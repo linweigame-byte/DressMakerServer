@@ -30,6 +30,9 @@ enum MsgType
   PurchaseAccessory = 101001;    //购买配饰
   PurchaseFabric = 101002;       //购买布料
 
+  /*----------------------仓库系统----------------------*/
+  DiscardFabricFront = 102001;   //丢弃布头
+
   /*----------------------作弊系统----------------------*/
   CtChangeCoin = 999001;    //作弊器 修改金币
 }
@@ -211,4 +214,19 @@ message S2CPurchaseFabric
 {
   FabricStock fabric = 1;   //购买后的布料库存
   int32 coin = 2;           //购买后的金币余额
+}
+
+/*----------------------仓库系统----------------------*/
+
+//丢弃布头请求
+message C2SDiscardFabricFront
+{
+  string fabricId = 1;      //布料 ID
+  double length = 2;        //从布卷前端丢弃的长度（米）
+}
+
+//丢弃布头成功返回
+message S2CDiscardFabricFront
+{
+  FabricStock fabric = 1;   //丢弃后的布料库存，整卷耗尽时保留原布料 ID，剩余长度为 0
 }

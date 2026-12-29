@@ -1,7 +1,12 @@
 local skynet = require "skynet"
 local oo = require "Class"
+local pb = require "pb"
+local errorInfo = require "ErrorInfo"
 require "TableUtility"
 local StorageSystem = oo.class()
+
+-- 与客户端一致，允许 0.1 毫米的浮点尾差，单位为米。
+local cutLengthTolerance = 0.0001
 
 -- 同款布料从末端追加，保留已丢弃布头产生的起点偏移。
 local function addFabric(fabrics, id, length)
@@ -51,6 +56,37 @@ function StorageSystem:GetFabricStock(player, id)
         length = roll.length,
         startOffset = roll.startOffset
     }
+end
+
+function StorageSystem:DiscardFabricFront(player, c2sData, s2cData)
+    local request = pb.decode("C2SDiscardFabricFront", c2sData.data)
+    local id = request.fabricId
+    local length = request.length or 0
+    if not id or id == "" or not (length > 0 and length < math.huge) then
+        s2cData.code = errorInfo.ErrorCode.ErrRequestParam
+        return
+    end
+
+    local roll = self:GetFabric(player, id)
+    if not roll or length > roll.length + cutLengthTolerance then
+        s2cData.code = errorInfo.ErrorCode.FabricNotEnough
+        return
+    end
+
+    local fabric
+    if length >= roll.length - cutLengthTolerance then
+        -- 耗尽后移除布卷，回包保留原 ID 和零长度，方便客户端删除对应库存。
+        player.gameData.storageSave.allFabrics[id] = nil
+        fabric = {fabricId = id, length = 0, startOffset = 0}
+    else
+        -- 从前端丢弃时，起点前移相同距离，布卷末端的绝对位置保持不变。
+        roll.length = roll.length - length
+        roll.startOffset = roll.startOffset + length
+        fabric = self:GetFabricStock(player, id)
+    end
+
+    s2cData.code = errorInfo.Suc
+    s2cData.data = pb.encode("S2CDiscardFabricFront", {fabric = fabric})
 end
 
 function StorageSystem:GetAccessory(player, id)
