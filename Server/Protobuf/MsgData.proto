@@ -238,6 +238,7 @@ message C2SDiscardFabricFront
 message S2CDiscardFabricFront
 {
   FabricStock fabric = 1;   //丢弃后的布料库存，整卷耗尽时保留原布料 ID，剩余长度为 0
+  repeated string removedCutoutIds = 2;  //部分丢弃时完全落在丢弃区的孔洞，整卷耗尽时按布料 ID 清空
 }
 
 //裁剪系统登录数据。当前没有制作中的设计时，布料上的永久孔洞依然有效。
@@ -352,6 +353,7 @@ message PanelCutData
   double x = 2;     //布料绝对坐标（米），已包含布头偏移
   double y = 3;     //米
   float angle = 4;  //旋转角度（度）
+  double maxX = 5;  //旋转后含缝份外轮廓最右端的布料绝对坐标（米）
 }
 
 //一次点击提交当前布料上所有合法纸样，服务端整批确认。

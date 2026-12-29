@@ -33,7 +33,8 @@ local function validateCuts(player, design, request)
 
     local seen = {}
     for _, cut in ipairs(request.cuts) do
-        if seen[cut.panelId] or not finite(cut.x) or not finite(cut.y) or not finite(cut.angle) then
+        if seen[cut.panelId] or not finite(cut.x) or not finite(cut.y) or not finite(cut.angle) or not finite(cut.maxX) or
+            cut.maxX <= fabric.startOffset then
             return errorCode.ErrRequestParam
         end
         local panel = design.panels[cut.panelId]
@@ -58,6 +59,7 @@ local function addCutout(save, design, panel, fabricId, cut)
         x = cut.x,
         y = cut.y,
         angle = cut.angle,
+        maxX = cut.maxX, -- 含缝份的最右端，使用固定布料坐标，不随布头移动。
         patternSize = table.deeoCopy(design.patternSize),
         mannequinShape = table.deeoCopy(design.mannequinShape)
     }
@@ -162,6 +164,27 @@ function CuttingSystem:UndoCut(player, c2sData, s2cData)
         cutoutId = request.cutoutId,
         removedJoinIds = removed
     })
+end
+
+-- 部分丢弃只清理完全离开布面的孔洞。跨线孔洞和缺少边界的旧记录不能按中心点推断。
+function CuttingSystem:RemoveDiscardedCutouts(player, fabricId, startOffset)
+    local all = player.gameData.cuttingSave.conformCutouts
+    local holes = all[fabricId]
+    if not holes then
+        return
+    end
+
+    local removed = {}
+    for id, hole in pairs(holes) do
+        if hole.maxX and hole.maxX <= startOffset then
+            holes[id] = nil
+            removed[#removed + 1] = id
+        end
+    end
+    if not next(holes) then
+        all[fabricId] = nil
+    end
+    return removed
 end
 
 -- 整卷耗尽时只清空该卷的孔洞，已经裁下的衣片仍然可用。

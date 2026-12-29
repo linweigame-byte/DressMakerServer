@@ -78,7 +78,7 @@ function StorageSystem:DiscardFabricFront(player, c2sData, s2cData)
         return
     end
 
-    local fabric
+    local fabric, removedCutoutIds
     if length >= roll.length - cutLengthTolerance then
         -- 整卷耗尽时一并移除该卷的永久孔洞，已裁衣片仍保留原花纹坐标和孔洞 ID。
         skynet.server.cuttingSystem:RemoveFabricCutouts(player, id)
@@ -88,11 +88,16 @@ function StorageSystem:DiscardFabricFront(player, c2sData, s2cData)
         -- 部分丢弃只移动布卷起点，孔洞和衣片使用的绝对坐标保持不变。
         roll.length = roll.length - length
         roll.startOffset = roll.startOffset + length
+        -- 清理孔洞不撤销衣片，客户端按同一批 ID 回收遮罩和碰撞。
+        removedCutoutIds = skynet.server.cuttingSystem:RemoveDiscardedCutouts(player, id, roll.startOffset)
         fabric = self:GetFabricStock(player, id)
     end
 
     s2cData.code = errorInfo.Suc
-    s2cData.data = pb.encode("S2CDiscardFabricFront", {fabric = fabric})
+    s2cData.data = pb.encode("S2CDiscardFabricFront", {
+        fabric = fabric,
+        removedCutoutIds = removedCutoutIds
+    })
 end
 
 function StorageSystem:GetAccessory(player, id)

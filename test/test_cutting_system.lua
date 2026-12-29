@@ -104,7 +104,7 @@ local fabricId = "CottonDarkGrey"
 local roll = storage:GetFabric(player, fabricId)
 roll.length, roll.startOffset = 2.5, 0.5
 local cut = {designId = design.designId, panelId = "DelilahBodice_V0_P0",
-    fabricId = fabricId, x = 1.25, y = 0.3, angle = 45}
+    fabricId = fabricId, x = 1.25, y = 0.3, angle = 45, maxX = 1.55}
 local panel = dress:GetPanel(design, cut.panelId)
 assert(not dress:SetPanelPlacement(panel, true))
 local first = assert(cutting:AddCutout(player, cut))
@@ -161,12 +161,12 @@ local function discard(length, expected)
     local response = {}
     storage:DiscardFabricFront(player, {data = {fabricId = fabricId, length = length}}, response)
     assert(response.code == expected)
-    return response.data and response.data.fabric
+    return response.data and response.data.fabric, response.data and response.data.removedCutoutIds
 end
 
 local otherCut = assert(cutting:AddCutout(player, {
     designId = design.designId, panelId = "DelilahBodice_V0_P4", fabricId = "LinenCoolGrey",
-    x = 0.4, y = 0, angle = 0
+    x = 0.4, y = 0, angle = 0, maxX = 0.6
 }))
 local originalPanel = json:encode(panel)
 discard(3, errors.FabricNotEnough)
@@ -223,8 +223,8 @@ local function submit(expected)
     return response.data
 end
 submit(errors.ErrRequestParam)
-local a = {panelId = "DelilahBodice_V0_P2", x = 0.5, y = -0.2, angle = 37}
-local b = {panelId = "DelilahBodice_V0_P3", x = 1.25, y = 0, angle = 0}
+local a = {panelId = "DelilahBodice_V0_P2", x = 0.5, y = -0.2, angle = 37, maxX = 0.75}
+local b = {panelId = "DelilahBodice_V0_P3", x = 1.25, y = 0, angle = 0, maxX = 1.5}
 batch.cuts = {a, a}
 submit(errors.ErrRequestParam)
 batch.cuts = {a, cut}
@@ -242,6 +242,11 @@ b.panelId = "DelilahBodice_V0_P3"
 b.x = math.huge
 submit(errors.ErrRequestParam)
 b.x = 1.25
+b.maxX = math.huge
+submit(errors.ErrRequestParam)
+b.maxX = 0
+submit(errors.ErrRequestParam)
+b.maxX = 1.5
 local beforeStock = json:encode(player.gameData.storageSave)
 local reply = submit(0)
 assert(reply.designId == nextDesign.designId and #reply.results == 2)
@@ -253,4 +258,28 @@ end
 assert(reply.results[1].cutout.id ~= reply.results[2].cutout.id)
 assert(json:encode(player.gameData.storageSave) == beforeStock)
 submit(errors.PanelAlreadyCut)
-print("PASS design, panels, atomic cut batch and permanent cutouts")
+-- 孔洞的中心已在丢弃线左侧，但最右端仍在布面内。冷读后继续丢弃到边界才移除。
+local holeA, holeB = reply.results[1].cutout, reply.results[2].cutout
+player.gameData = json:decode(json:encode(player.gameData))
+local active = dress:GetCurrentDesign(player)
+local panelA = dress:GetPanel(active, a.panelId)
+local beforePanel = json:encode(panelA)
+local _, none = discard(0.625, 0)
+assert(#none == 0 and cutting:GetCutout(player, fabricId, holeA.id).maxX == 0.75)
+local stockAfter, removed = discard(0.125, 0)
+assert(stockAfter.startOffset == 0.75 and #removed == 1 and removed[1] == holeA.id)
+assert(not cutting:GetCutout(player, fabricId, holeA.id) and cutting:GetCutout(player, fabricId, holeB.id))
+assert(json:encode(panelA) == beforePanel)
+assert(cutting:GetCutout(player, "LinenCoolGrey", otherCut.id))
+buy(1)
+assert(not cutting:GetCutout(player, fabricId, holeA.id))
+submitUndo({designId = active.designId, panelId = a.panelId, cutoutId = holeA.id}, 0)
+assert(not panelA.hasBeenCut and storage:GetFabric(player, fabricId).startOffset == 0.75)
+
+-- 多个孔洞越过新起点后一起移除，正在制作和历史设计的衣片都不参与筛选。
+local _, ids = discard(1, 0)
+assert(#ids == 3 and not player.gameData.cuttingSave.conformCutouts[fabricId])
+assert(dress:GetPanel(active, b.panelId).hasBeenCut)
+assert(#cutting:GetLoginData(player).cutouts == 1)
+assert(not cutting:GetCutout(player, fabricId, holeB.id))
+print("PASS design, panels, cut batches and discarded hole boundaries")

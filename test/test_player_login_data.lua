@@ -86,7 +86,7 @@ local design = {
 }
 data.dressMakeSave.currentDesign = design
 local hole = assert(cuttingSystem:AddCutout(player, {
-    designId = "12", panelId = "p1", fabricId = "CottonDarkGrey", x = 1.25, y = -0.25, angle = 45
+    designId = "12", panelId = "p1", fabricId = "CottonDarkGrey", x = 1.25, y = -0.25, angle = 45, maxX = 1.55
 }))
 dressSystem:SetPanelPlacement(design.panels.p1, true)
 local snapshot = json:encode(data)
