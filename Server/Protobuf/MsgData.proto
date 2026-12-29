@@ -101,6 +101,7 @@ message PlayerData
   StorageLoginData storageLoginData = 4;
   ShopLoginData shopLoginData = 5;
   DressMakeLoginData dressMakeLoginData = 6;
+  CuttingLoginData cuttingLoginData = 7;
 }
 
 //资源系统登录数据
@@ -139,6 +140,7 @@ message DressMakeLoginData
   repeated string unlockedCollarIds = 2;   //已解锁的领口 ID
   repeated string unlockedSkirtIds = 3;    //已解锁的裙摆 ID
   repeated string unlockedSleeveIds = 4;   //已解锁的袖子 ID
+  DressDesignData currentDesign = 5;       //未确认设计时省略
 }
 
 //登录包返回
@@ -229,4 +231,82 @@ message C2SDiscardFabricFront
 message S2CDiscardFabricFront
 {
   FabricStock fabric = 1;   //丢弃后的布料库存，整卷耗尽时保留原布料 ID，剩余长度为 0
+}
+
+//裁剪系统登录数据。当前没有制作中的设计时，布料上的永久孔洞依然有效。
+message CuttingLoginData
+{
+  repeated FabricCutoutData cutouts = 1;
+}
+
+//顾客三围和纸样尺寸均使用厘米，分别记录实际测量值和制版尺寸。
+message MeasurementData
+{
+  float chest = 1;
+  float waist = 2;
+  float hips = 3;
+}
+
+//人台变形参数，范围 0～1，三项均为 0 也是有效形状。
+message MannequinShapeData
+{
+  float chest = 1;
+  float waist = 2;
+  float hips = 3;
+}
+
+//已确认的服装设计及其制作进度。
+message DressDesignData
+{
+  string designId = 1;                    //本次设计 ID
+  string npcId = 2;                       //顾客 ID
+  string questId = 3;                     //委托配置 ID
+  MeasurementData measurements = 4;       //顾客三围
+  string bodiceId = 5;
+  string collarId = 6;
+  string skirtLayer1Id = 7;
+  string skirtLayer2Id = 8;
+  string skirtLayer3Id = 9;
+  string leftSleeveId = 10;
+  string rightSleeveId = 11;
+  MeasurementData patternSize = 12;       //确认设计时的纸样尺寸
+  MannequinShapeData mannequinShape = 13;
+  repeated PatternPanelData panels = 14;
+  repeated SewnJoinData sewnJoins = 15;   //仅包含已完成的接缝
+}
+
+//裁片以全局唯一的 panelId 查找，部件类型和款式用于恢复纸样。
+message PatternPanelData
+{
+  string panelId = 1;
+  string componentType = 2;
+  string definitionId = 3;
+  bool hasBeenCut = 4;
+  bool placedOnMannequin = 5;
+  string fabricId = 6;
+  string cutoutId = 7;   //原布卷耗尽后仍保留裁剪记录
+  double cutX = 8;       //布料绝对坐标（米），已包含布头偏移
+  double cutY = 9;       //米
+  float cutAngle = 10;   //度
+}
+
+//永久孔洞独立保存尺寸和人台形状，重新设计后仍可恢复。
+message FabricCutoutData
+{
+  string id = 1;         //对应裁片的 cutoutId
+  string fabricId = 2;
+  string panelId = 3;
+  string componentType = 4;
+  double x = 5;          //与裁片相同的布料绝对坐标（米）
+  double y = 6;          //米
+  float angle = 7;       //度
+  MeasurementData patternSize = 8;
+  MannequinShapeData mannequinShape = 9;
+}
+
+//接缝记录存在即表示已完成，质量为 0 时也要保留。
+message SewnJoinData
+{
+  string joinId = 1;
+  float quality = 2;     //0～100
 }

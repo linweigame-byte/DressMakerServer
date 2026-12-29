@@ -25,6 +25,7 @@ local resourceSystem = require "System.ResourceSystem"
 local storageSystem = require "System.StorageSystem"
 local shopSystem = require "System.ShopSystem"
 local dressMakeSystem = require "System.DressMakeSystem"
+local cuttingSystem = require "System.CuttingSystem"
 
 local GameServer = oo.class(clusterServer)
 GameServer.per5MinTotalLoginCount = 300 -- 每5分钟连接数

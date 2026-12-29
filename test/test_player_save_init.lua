@@ -21,7 +21,9 @@ for name in ("GameCmd RedisCache ServerManage skynet.socket PlayerCenter PlayerR
     package.loaded[name] = {}
 end
 package.loaded.ClusterServer = require("Class").class()
+assert(not package.loaded["System.CuttingSystem"])
 require "GameServer"
+assert(server.cuttingSystem and require("System.CuttingSystem") == server.cuttingSystem)
 for _, name in ipairs(systems) do
     local key = name:sub(1, 1):lower() .. name:sub(2)
     local system = assert(server[key], name)
