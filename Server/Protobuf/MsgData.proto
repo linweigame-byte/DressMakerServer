@@ -26,6 +26,9 @@ enum MsgType
   WatchAD = 1008;				//看广告申请
   AccountStatusChange = 1009;		//账号状态变化
   
+  /*----------------------商店系统----------------------*/
+  PurchaseAccessory = 101001;    //购买配饰
+
   /*----------------------作弊系统----------------------*/
   CtChangeCoin = 999001;    //作弊器 修改金币
 }
@@ -176,4 +179,21 @@ message ProtoString2IntPair
 {
   string key = 1;
   int32 value = 2;
+}
+
+/*----------------------商店系统----------------------*/
+
+//购买配饰请求
+message C2SPurchaseAccessory
+{
+  string accessoryId = 1;   //配饰 ID
+  int32 amount = 2;         //购买数量
+}
+
+//购买配饰成功返回
+message S2CPurchaseAccessory
+{
+  string accessoryId = 1;   //配饰 ID
+  int32 ownedAmount = 2;    //购买后的配饰总量
+  int32 coin = 3;           //购买后的金币余额
 }

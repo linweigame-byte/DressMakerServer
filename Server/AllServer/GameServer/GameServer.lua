@@ -73,6 +73,7 @@ function GameServer:Init()
     self.GameCMD[pb.enum("MsgType", "Ping")] = {self, self.Ping}
     self.GameCMD[pb.enum("MsgType", "DeleteArchive")] = {self, self.DeleteArchive}
     self.GameCMD[pb.enum("MsgType", "WatchAD")] = {self, self.WatchAD}
+    self.GameCMD[pb.enum("MsgType", "PurchaseAccessory")] = {shopSystem, shopSystem.PurchaseAccessory}
 
     -- 游戏到游戏指令
     self.Game2GameCMD = {}
@@ -221,6 +222,8 @@ end
 
 -- 接收客户端TCP数据
 function GameServer:TcpRecv(c2sData, s2cData)
+    -- 客户端按请求命令号分发回调，提前返回和异常也需要保留原命令号。
+    s2cData.cmd = c2sData.cmd
     function Do()
         -- 对命令的范围进行验证，不满足条件的就反回
         if pb.enum("MsgType", "CMD_C2S_Archive") == c2sData.cmd or c2sData.cmd < 1000 or c2sData.cmd > 999999 then
@@ -338,7 +341,6 @@ function GameServer:TcpRecv(c2sData, s2cData)
                 log.error("GameServer 内部错误PersonalRename 打印请求数据", c2sData.data)
             else
                 log.error("GameServer 内部错误", callData, skynet.server.common:TableToString(c2sData))
-                s2cData.cmd = c2sData.cmd + 1
                 s2cData.code = errorInfo.ErrorCode.InnerError
                 self:SendErrorInfoToCenter(s2cData.code, "内部错误")
             end
