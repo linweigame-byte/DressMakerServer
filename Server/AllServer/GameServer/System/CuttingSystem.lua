@@ -1,5 +1,8 @@
 local skynet = require "skynet"
 local oo = require "Class"
+local pb = require "pb"
+local errorInfo = require "ErrorInfo"
+local errorCode = errorInfo.ErrorCode
 require "TableUtility"
 local CuttingSystem = oo.class()
 
@@ -8,28 +11,38 @@ function CuttingSystem:GetCutout(player, fabricId, cutoutId)
     return holes and holes[cutoutId]
 end
 
--- 提交时一次写入孔洞和裁片。客户端负责摆放判定和动画，裁剪不扣布长。
-function CuttingSystem:AddCutout(player, cut)
-    local dress = skynet.server.dressMakeSystem
-    local design = dress:GetCurrentDesign(player)
-    if not design or design.designId ~= cut.designId then
-        return nil
-    end
-    local panel = dress:GetPanel(design, cut.panelId)
-    if not panel or panel.hasBeenCut then
-        return nil
-    end
-    local fabric = skynet.server.storageSystem:GetFabric(player, cut.fabricId)
-    if not fabric or fabric.length <= 0 then
-        return nil
-    end
+local function finite(value)
+    return value and value > -math.huge and value < math.huge
+end
 
+-- 先校验整批，任何一张纸样无效时都不消耗孔洞编号。摆放、重叠和轮廓由客户端判断。
+local function validateCuts(player, design, request)
+    if not design then return errorCode.DesignNotExist end
+    if design.designId ~= request.designId then return errorCode.DesignMismatch end
+    if not request.cuts or #request.cuts == 0 or request.fabricId == "" then
+        return errorCode.ErrRequestParam
+    end
+    local fabric = skynet.server.storageSystem:GetFabric(player, request.fabricId)
+    if not fabric or fabric.length <= 0 then return errorCode.FabricNotEnough end
+
+    local seen = {}
+    for _, cut in ipairs(request.cuts) do
+        if seen[cut.panelId] or not finite(cut.x) or not finite(cut.y) or not finite(cut.angle) then
+            return errorCode.ErrRequestParam
+        end
+        local panel = design.panels[cut.panelId]
+        if not panel then return errorCode.PanelNotExist end
+        if panel.hasBeenCut then return errorCode.PanelAlreadyCut end
+        seen[cut.panelId] = true
+    end
+end
+
+local function addCutout(save, design, panel, fabricId, cut)
     -- 坐标已包含布头偏移。尺寸和人台形状单独留存，重新设计后仍能重建旧孔洞。
-    local save = player.gameData.cuttingSave
     local nextId = save.lastCutoutId + 1
     local cutout = {
         id = tostring(nextId),
-        fabricId = cut.fabricId,
+        fabricId = fabricId,
         componentType = panel.componentType,
         panelId = panel.panelId,
         x = cut.x,
@@ -38,12 +51,39 @@ function CuttingSystem:AddCutout(player, cut)
         patternSize = table.deeoCopy(design.patternSize),
         mannequinShape = table.deeoCopy(design.mannequinShape)
     }
-    local holes = save.conformCutouts[cut.fabricId] or {}
+    local holes = save.conformCutouts[fabricId] or {}
     holes[cutout.id] = cutout
-    save.conformCutouts[cut.fabricId] = holes
+    save.conformCutouts[fabricId] = holes
     save.lastCutoutId = nextId
-    dress:SetPanelCut(panel, cutout)
+    skynet.server.dressMakeSystem:SetPanelCut(panel, cutout)
     return cutout
+end
+
+function CuttingSystem:AddCutout(player, cut)
+    local design = skynet.server.dressMakeSystem:GetCurrentDesign(player)
+    local request = {designId = cut.designId, fabricId = cut.fabricId, cuts = {cut}}
+    if validateCuts(player, design, request) then return nil end
+    return addCutout(player.gameData.cuttingSave, design, design.panels[cut.panelId], cut.fabricId, cut)
+end
+
+function CuttingSystem:CompleteCut(player, c2sData, s2cData)
+    local request = pb.decode("C2SCompleteCut", c2sData.data)
+    local design = skynet.server.dressMakeSystem:GetCurrentDesign(player)
+    local err = validateCuts(player, design, request)
+    if err then
+        s2cData.code = err
+        return
+    end
+
+    -- 同一请求内一次写完所有裁片和孔洞，不扣布长，也不等待客户端动画。
+    local results = {}
+    for i, cut in ipairs(request.cuts) do
+        local panel = design.panels[cut.panelId]
+        local cutout = addCutout(player.gameData.cuttingSave, design, panel, request.fabricId, cut)
+        results[i] = {panel = panel, cutout = cutout}
+    end
+    s2cData.code = errorInfo.Suc
+    s2cData.data = pb.encode("S2CCompleteCut", {designId = design.designId, results = results})
 end
 
 function CuttingSystem:RemoveCutout(player, undo)

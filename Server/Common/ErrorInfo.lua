@@ -53,7 +53,13 @@ ErrorInfo.ErrorCode = {
 
     -- 制衣
     DesignAlreadyExist = 2201, -- 当前设计已确认
-    StyleLocked = 2202 -- 款式未解锁
+    StyleLocked = 2202, -- 款式未解锁
+
+    -- 裁剪
+    DesignNotExist = 2301,
+    DesignMismatch = 2302,
+    PanelNotExist = 2303,
+    PanelAlreadyCut = 2304
 }
 
 -- 消息提示
@@ -99,5 +105,9 @@ ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.CoinNotEnough] = "金币不足"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.FabricNotEnough] = "布料不存在或剩余长度不足"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.DesignAlreadyExist] = "当前设计已确认，请先重新设计"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.StyleLocked] = "款式尚未解锁"
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.DesignNotExist] = "请先确认服装设计"
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.DesignMismatch] = "当前设计已变更"
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.PanelNotExist] = "当前设计中找不到该裁片"
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.PanelAlreadyCut] = "裁片已裁剪，请勿重复提交"
 
 return ErrorInfo

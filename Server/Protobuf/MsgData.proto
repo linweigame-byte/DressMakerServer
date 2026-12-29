@@ -36,6 +36,9 @@ enum MsgType
   /*----------------------制衣系统----------------------*/
   ConfirmDressDesign = 103001;  //确认服装设计
 
+  /*----------------------裁剪系统----------------------*/
+  CompleteCut = 104001;  //确认裁剪
+
   /*----------------------作弊系统----------------------*/
   CtChangeCoin = 999001;    //作弊器 修改金币
 }
@@ -337,4 +340,36 @@ message C2SConfirmDressDesign
 message S2CConfirmDressDesign
 {
   DressDesignData design = 1;   //包含服务端分配的设计 ID 和初始裁片清单
+}
+
+/*----------------------裁剪系统----------------------*/
+
+//单张纸样在布料上的位置。panelId 全局唯一，部件类型由服务端从设计中取得。
+message PanelCutData
+{
+  string panelId = 1;
+  double x = 2;     //布料绝对坐标（米），已包含布头偏移
+  double y = 3;     //米
+  float angle = 4;  //旋转角度（度）
+}
+
+//一次点击提交当前布料上所有合法纸样，服务端整批确认。
+message C2SCompleteCut
+{
+  string designId = 1;
+  string fabricId = 2;
+  repeated PanelCutData cuts = 3;
+}
+
+//单片裁剪同时产生衣片和永久孔洞。
+message PanelCutResult
+{
+  PatternPanelData panel = 1;
+  FabricCutoutData cutout = 2;
+}
+
+message S2CCompleteCut
+{
+  string designId = 1;
+  repeated PanelCutResult results = 2;   //按请求顺序返回
 }

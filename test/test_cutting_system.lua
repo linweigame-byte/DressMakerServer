@@ -5,11 +5,11 @@ package.loaded.skynet = {server = {}}
 -- 业务测试直接传递消息表，同时检查确认设计使用的请求和返回类型。
 package.loaded.pb = {
     decode = function(name, data)
-        assert(name == "C2SConfirmDressDesign")
+        assert(name == "C2SConfirmDressDesign" or name == "C2SCompleteCut")
         return data
     end,
     encode = function(name, data)
-        assert(name == "S2CConfirmDressDesign")
+        assert(name == "S2CConfirmDressDesign" or name == "S2CCompleteCut")
         return data
     end,
 }
@@ -147,4 +147,47 @@ cut.designId = nextDesign.designId
 local fourth = assert(cutting:AddCutout(player, cut))
 assert(fourth.id ~= third.id and cutting:GetCutout(player, fabricId, third.id).patternSize.chest == 86)
 assert(not dress:GetCurrentDesign(other))
-print("PASS design, panels and permanent cutouts")
+-- 一批中后面的纸样校验失败时，前面的裁片和孔洞也不能落档。
+local batch = {designId = nextDesign.designId, fabricId = fabricId, cuts = {}}
+local function submit(expected)
+    local before = json:encode(player.gameData)
+    local response = {}
+    cutting:CompleteCut(player, {data = batch}, response)
+    assert(response.code == expected)
+    if expected ~= 0 then
+        assert(not response.data and before == json:encode(player.gameData))
+    end
+    return response.data
+end
+submit(errors.ErrRequestParam)
+local a = {panelId = "DelilahBodice_V0_P2", x = 0.5, y = -0.2, angle = 37}
+local b = {panelId = "DelilahBodice_V0_P3", x = 1.25, y = 0, angle = 0}
+batch.cuts = {a, a}
+submit(errors.ErrRequestParam)
+batch.cuts = {a, cut}
+submit(errors.PanelAlreadyCut)
+batch.cuts = {a, b}
+batch.designId = design.designId
+submit(errors.DesignMismatch)
+batch.designId = nextDesign.designId
+batch.fabricId = "missing"
+submit(errors.FabricNotEnough)
+batch.fabricId = fabricId
+b.panelId = "missing"
+submit(errors.PanelNotExist)
+b.panelId = "DelilahBodice_V0_P3"
+b.x = math.huge
+submit(errors.ErrRequestParam)
+b.x = 1.25
+local beforeStock = json:encode(player.gameData.storageSave)
+local reply = submit(0)
+assert(reply.designId == nextDesign.designId and #reply.results == 2)
+for i, result in ipairs(reply.results) do
+    assert(result.panel.hasBeenCut and result.panel.panelId == batch.cuts[i].panelId)
+    assert(result.panel.cutoutId == result.cutout.id and result.cutout.x == batch.cuts[i].x)
+    assert(cutting:GetCutout(player, fabricId, result.cutout.id) == result.cutout)
+end
+assert(reply.results[1].cutout.id ~= reply.results[2].cutout.id)
+assert(json:encode(player.gameData.storageSave) == beforeStock)
+submit(errors.PanelAlreadyCut)
+print("PASS design, panels, atomic cut batch and permanent cutouts")
