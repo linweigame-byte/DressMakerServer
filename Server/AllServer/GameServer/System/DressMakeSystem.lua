@@ -156,14 +156,17 @@ function DressMakeSystem:CreateDesign(player, data)
     return design
 end
 
--- 重新设计只清理本件衣服，款式解锁和布料上的永久孔洞独立保留。
+-- 返回被清除的设计，供调用方按结束原因处理这件衣服的裁片。
 function DressMakeSystem:ClearDesign(player, designId)
     local design = self:GetCurrentDesign(player)
-    if not design or design.designId ~= designId then
-        return false
+    if not design then
+        return nil, errorCode.DesignNotExist
+    end
+    if design.designId ~= designId then
+        return nil, errorCode.DesignMismatch
     end
     player.gameData.dressMakeSave.currentDesign = {}
-    return true
+    return design
 end
 
 function DressMakeSystem:GetPanel(design, panelId)
@@ -271,6 +274,28 @@ function DressMakeSystem:ConfirmDressDesign(player, c2sData, s2cData)
     s2cData.code = errorInfo.Suc
     s2cData.data = pb.encode("S2CConfirmDressDesign", {
         design = buildDesignData(design)
+    })
+end
+
+function DressMakeSystem:CloseDressDesign(player, c2sData, s2cData)
+    local request = pb.decode("C2SCloseDressDesign", c2sData.data)
+    if request.reason ~= "Redesign" then
+        s2cData.code = errorCode.ErrRequestParam
+        return
+    end
+
+    local design, err = self:ClearDesign(player, request.designId)
+    if not design then
+        s2cData.code = err
+        return
+    end
+
+    -- 整件撤销只释放剩余布面上的孔洞，不回退已丢弃的布长和起点。
+    local removed = skynet.server.cuttingSystem:RemoveDesignCutouts(player, design)
+    s2cData.code = errorInfo.Suc
+    s2cData.data = pb.encode("S2CCloseDressDesign", {
+        designId = design.designId,
+        removedCutoutIds = removed
     })
 end
 

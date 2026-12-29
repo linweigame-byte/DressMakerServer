@@ -106,7 +106,7 @@ local cutout = current.cuttingLoginData.cutouts[1]
 assert(cutout.id == panels.p1.cutoutId and cutout.panelId == "p1" and cutout.fabricId == "CottonDarkGrey")
 assert(cutout.x == 1.25 and cutout.y == -0.25 and cutout.angle == 45)
 
--- 重新设计后仍下发孔洞，整卷耗尽后才清空。旧回包中的尺寸和裁片状态保持原值。
+-- 模拟完工后仍下发历史孔洞，整卷耗尽后清空。旧回包中的尺寸和裁片状态保持原值。
 design.panels.p1.placedOnMannequin = false
 design.measurements.chest = 90
 hole.patternSize.chest = 95

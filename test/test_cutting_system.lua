@@ -5,12 +5,12 @@ package.loaded.skynet = {server = {}}
 -- 业务测试直接传递消息表，同时检查制衣和裁剪的请求及返回类型。
 package.loaded.pb = {
     decode = function(name, data)
-        assert(name == "C2SConfirmDressDesign" or name == "C2SCompleteCut" or name == "C2SUndoCut"
+        assert(name == "C2SConfirmDressDesign" or name == "C2SCloseDressDesign" or name == "C2SCompleteCut" or name == "C2SUndoCut"
             or name == "C2SDiscardFabricFront" or name == "C2SPurchaseFabric")
         return data
     end,
     encode = function(name, data)
-        assert(name == "S2CConfirmDressDesign" or name == "S2CCompleteCut" or name == "S2CUndoCut"
+        assert(name == "S2CConfirmDressDesign" or name == "S2CCloseDressDesign" or name == "S2CCompleteCut" or name == "S2CUndoCut"
             or name == "S2CDiscardFabricFront" or name == "S2CPurchaseFabric")
         return data
     end,
@@ -197,7 +197,7 @@ assert(oldRollUndo.panel == panel and oldRollUndo.cutoutId == second.id)
 assert(#oldRollUndo.removedJoinIds == 0 and storage:GetFabric(player, fabricId).length == 3)
 assert(cutting:GetCutout(player, fabricId, third.id) == third)
 
--- 冷读后重新设计，历史孔洞和编号仍保留。
+-- 冷读后模拟上一件衣服完工，保留其孔洞和编号。
 player.gameData = json:decode(json:encode(player.gameData))
 dress:InitPlayer(player)
 assert(dress:GetPanel(dress:GetCurrentDesign(player), cut.panelId).cutoutId == third.id)
@@ -282,4 +282,42 @@ assert(#ids == 3 and not player.gameData.cuttingSave.conformCutouts[fabricId])
 assert(dress:GetPanel(active, b.panelId).hasBeenCut)
 assert(#cutting:GetLoginData(player).cutouts == 1)
 assert(not cutting:GetCutout(player, fabricId, holeB.id))
-print("PASS design, panels, cut batches and discarded hole boundaries")
+
+-- 本次设计跨两种布料，包含已上台、已缝制和孔洞已随布头丢弃的衣片。
+local function redesign(id, reason, code)
+    local before = json:encode(player.gameData)
+    local response = {}
+    dress:CloseDressDesign(player, {data = {designId = id, reason = reason}}, response)
+    assert(response.code == code)
+    if code ~= 0 then
+        assert(not response.data and json:encode(player.gameData) == before)
+    end
+    return response.data
+end
+local linen = assert(cutting:AddCutout(player, {
+    designId = active.designId, panelId = otherCut.panelId, fabricId = otherCut.fabricId,
+    x = 0.8, y = 0, angle = 0, maxX = 1
+}))
+a.x, a.maxX = 2, 2.25
+batch.cuts = {a}
+local cotton = submit(0).results[1].cutout
+panelA.placedOnMannequin = true
+active.sewnJoinQuality.test = 80
+local stock = json:encode(player.gameData.storageSave)
+redesign(active.designId, "CloseDressDesignReasonNone", errors.ErrRequestParam)
+redesign(design.designId, "Redesign", errors.DesignMismatch)
+local closed = redesign(active.designId, "Redesign", 0)
+assert(closed.designId == active.designId and #closed.removedCutoutIds == 2)
+local deleted = {}
+for _, id in ipairs(closed.removedCutoutIds) do deleted[id] = true end
+assert(deleted[cotton.id] and deleted[linen.id])
+assert(not dress:GetLoginData(player).currentDesign)
+local history = cutting:GetLoginData(player).cutouts
+assert(#history == 1 and history[1].id == otherCut.id)
+assert(not player.gameData.cuttingSave.conformCutouts[fabricId])
+assert(json:encode(player.gameData.storageSave) == stock)
+redesign(active.designId, "Redesign", errors.DesignNotExist)
+local emptyDesign = confirm(data, 0).design
+redesign(active.designId, "Redesign", errors.DesignMismatch)
+assert(#redesign(emptyDesign.designId, "Redesign", 0).removedCutoutIds == 0)
+print("PASS design, panels, cut batches, discarded hole boundaries and redesign")

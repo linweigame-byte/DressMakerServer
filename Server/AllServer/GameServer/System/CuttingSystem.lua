@@ -110,6 +110,31 @@ function CuttingSystem:CompleteCut(player, c2sData, s2cData)
     })
 end
 
+-- 按原孔洞编号删除。布头可能已丢弃，或同款布料已换成新卷。
+local function removeHole(all, panel)
+    local holes = all[panel.fabricId]
+    if not holes or not holes[panel.cutoutId] then
+        return false
+    end
+    holes[panel.cutoutId] = nil
+    if not next(holes) then
+        all[panel.fabricId] = nil
+    end
+    return true
+end
+
+function CuttingSystem:RemoveDesignCutouts(player, design)
+    local all = player.gameData.cuttingSave.conformCutouts
+    local removed = {}
+    -- 整件重做时已上台、已缝制的裁片也要撤销。历史设计可复用纸样，但孔洞编号各自独立。
+    for _, panel in pairs(design.panels) do
+        if panel.hasBeenCut and removeHole(all, panel) then
+            removed[#removed + 1] = panel.cutoutId
+        end
+    end
+    return removed
+end
+
 function CuttingSystem:RemoveCutout(player, undo)
     local dress = skynet.server.dressMakeSystem
     local design = dress:GetCurrentDesign(player)
@@ -134,16 +159,8 @@ function CuttingSystem:RemoveCutout(player, undo)
         return nil, errorCode.CutoutMismatch
     end
 
-    -- 原布卷可能已耗尽。只移除原孔洞，保留同款新布上的孔洞和现有布长。
     local fabricId = panel.fabricId
-    local all = player.gameData.cuttingSave.conformCutouts
-    local holes = all[fabricId]
-    if holes then
-        holes[panel.cutoutId] = nil
-        if not next(holes) then
-            all[fabricId] = nil
-        end
-    end
+    removeHole(player.gameData.cuttingSave.conformCutouts, panel)
     local removed = dress:ResetPanelCut(design, panel, undo.relatedJoinIds)
     return panel, errorInfo.Suc, fabricId, removed
 end
