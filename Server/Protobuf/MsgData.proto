@@ -38,6 +38,7 @@ enum MsgType
 
   /*----------------------裁剪系统----------------------*/
   CompleteCut = 104001;  //确认裁剪
+  UndoCut = 104002;      //撤销裁剪
 
   /*----------------------作弊系统----------------------*/
   CtChangeCoin = 999001;    //作弊器 修改金币
@@ -372,4 +373,23 @@ message S2CCompleteCut
 {
   string designId = 1;
   repeated PanelCutResult results = 2;   //按请求顺序返回
+}
+
+//撤销指定裁片的本次裁剪。接缝依赖由客户端纸样配置提供。
+message C2SUndoCut
+{
+  string designId = 1;
+  string panelId = 2;
+  string cutoutId = 3;                  //原孔洞 ID，防止旧请求撤销重裁后的衣片
+  repeated string relatedJoinIds = 4;   //所有依赖该裁片的接缝
+}
+
+//撤销成功返回。原布卷耗尽后仍可恢复纸样，不返还已丢弃的布长。
+message S2CUndoCut
+{
+  PatternPanelData panel = 1;           //重置后的纸样
+  string fabricId = 2;                  //原布料 ID
+  string cutoutId = 3;                  //原孔洞 ID
+  repeated string removedJoinIds = 4;   //本次清除的已完成接缝
+  string designId = 5;                  //本次撤销所属设计
 }

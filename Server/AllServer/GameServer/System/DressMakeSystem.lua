@@ -182,14 +182,20 @@ end
 
 -- 撤销后复用原纸样，只清除这张裁片关联的接缝。
 function DressMakeSystem:ResetPanelCut(design, panel, relatedJoinIds)
+    -- 接缝依赖由客户端配置提供，只返回实际删除的记录，包含质量为 0 的接缝。
+    local removed = {}
     for _, id in ipairs(relatedJoinIds or {}) do
-        design.sewnJoinQuality[id] = nil
+        if design.sewnJoinQuality[id] ~= nil then
+            design.sewnJoinQuality[id] = nil
+            removed[#removed + 1] = id
+        end
     end
     panel.hasBeenCut = false
     panel.placedOnMannequin = false
     panel.fabricId = nil
     panel.cutoutId = nil
     panel.cutX, panel.cutY, panel.cutAngle = nil, nil, nil
+    return removed
 end
 
 function DressMakeSystem:SetPanelPlacement(panel, placed)

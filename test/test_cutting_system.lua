@@ -2,14 +2,14 @@
 dofile("Server/Config/config.path")
 package.path = lua_path
 package.loaded.skynet = {server = {}}
--- 业务测试直接传递消息表，同时检查确认设计使用的请求和返回类型。
+-- 业务测试直接传递消息表，同时检查制衣和裁剪的请求及返回类型。
 package.loaded.pb = {
     decode = function(name, data)
-        assert(name == "C2SConfirmDressDesign" or name == "C2SCompleteCut")
+        assert(name == "C2SConfirmDressDesign" or name == "C2SCompleteCut" or name == "C2SUndoCut")
         return data
     end,
     encode = function(name, data)
-        assert(name == "S2CConfirmDressDesign" or name == "S2CCompleteCut")
+        assert(name == "S2CConfirmDressDesign" or name == "S2CCompleteCut" or name == "S2CUndoCut")
         return data
     end,
 }
@@ -113,9 +113,27 @@ assert(dress:SetJoinStitched(design, "a", 0) and not dress:SetJoinStitched(desig
 assert(dress:SetJoinStitched(design, "b", 80))
 local undo = {designId = design.designId, panelId = cut.panelId,
     cutoutId = first.id, relatedJoinIds = {"a"}}
-assert(not cutting:RemoveCutout(player, undo))
+local function submitUndo(request, expected)
+    local before = json:encode(player.gameData)
+    local response = {}
+    cutting:UndoCut(player, {data = request}, response)
+    assert(response.code == expected)
+    if expected ~= 0 then
+        assert(not response.data and before == json:encode(player.gameData))
+    end
+    return response.data
+end
+
+submitUndo(undo, errors.PanelAlreadyPlaced)
 assert(dress:SetPanelPlacement(panel, false))
-assert(cutting:RemoveCutout(player, undo) == panel)
+submitUndo({designId = "old", panelId = cut.panelId}, errors.DesignMismatch)
+submitUndo({designId = design.designId, panelId = "missing"}, errors.PanelNotExist)
+undo.relatedJoinIds = {"a", "a", "absent"}
+local undone = submitUndo(undo, 0)
+assert(undone.designId == design.designId and undone.panel == panel)
+assert(undone.fabricId == fabricId and undone.cutoutId == first.id)
+assert(#undone.removedJoinIds == 1 and undone.removedJoinIds[1] == "a")
+submitUndo(undo, errors.PanelNotCut)
 assert(not panel.hasBeenCut and not panel.cutoutId and not panel.fabricId)
 assert(not design.sewnJoinQuality.a and design.sewnJoinQuality.b == 80)
 assert(not player.gameData.cuttingSave.conformCutouts[fabricId])
@@ -123,7 +141,8 @@ assert(roll.length == 2.5 and roll.startOffset == 0.5)
 
 -- 重裁后旧撤销失效。整卷用尽、同款重购后仍能撤销旧衣片，不能删掉新卷孔洞。
 local second = assert(cutting:AddCutout(player, cut))
-assert(second.id ~= first.id and not cutting:RemoveCutout(player, undo))
+assert(second.id ~= first.id)
+submitUndo(undo, errors.CutoutMismatch)
 undo.cutoutId = second.id
 player.gameData.storageSave.allFabrics[fabricId] = nil
 cutting:RemoveFabricCutouts(player, fabricId)
@@ -132,7 +151,9 @@ cut.panelId = "DelilahBodice_V0_P1"
 assert(not cutting:AddCutout(player, cut))
 storage:AddFabric(player, fabricId, 3)
 local third = assert(cutting:AddCutout(player, cut))
-assert(cutting:RemoveCutout(player, undo) == panel)
+local oldRollUndo = submitUndo(undo, 0)
+assert(oldRollUndo.panel == panel and oldRollUndo.cutoutId == second.id)
+assert(#oldRollUndo.removedJoinIds == 0 and storage:GetFabric(player, fabricId).length == 3)
 assert(cutting:GetCutout(player, fabricId, third.id) == third)
 
 -- 冷读后重新设计，历史孔洞和编号仍保留。
@@ -140,6 +161,7 @@ player.gameData = json:decode(json:encode(player.gameData))
 dress:InitPlayer(player)
 assert(dress:GetPanel(dress:GetCurrentDesign(player), cut.panelId).cutoutId == third.id)
 assert(dress:ClearDesign(player, design.designId))
+submitUndo(undo, errors.DesignNotExist)
 local nextDesign = assert(dress:CreateDesign(player, data))
 assert(nextDesign.designId ~= design.designId and not dress:ClearDesign(player, design.designId))
 assert(not cutting:AddCutout(player, cut))

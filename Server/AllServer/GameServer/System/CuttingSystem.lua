@@ -17,13 +17,19 @@ end
 
 -- 先校验整批，任何一张纸样无效时都不消耗孔洞编号。摆放、重叠和轮廓由客户端判断。
 local function validateCuts(player, design, request)
-    if not design then return errorCode.DesignNotExist end
-    if design.designId ~= request.designId then return errorCode.DesignMismatch end
+    if not design then
+        return errorCode.DesignNotExist
+    end
+    if design.designId ~= request.designId then
+        return errorCode.DesignMismatch
+    end
     if not request.cuts or #request.cuts == 0 or request.fabricId == "" then
         return errorCode.ErrRequestParam
     end
     local fabric = skynet.server.storageSystem:GetFabric(player, request.fabricId)
-    if not fabric or fabric.length <= 0 then return errorCode.FabricNotEnough end
+    if not fabric or fabric.length <= 0 then
+        return errorCode.FabricNotEnough
+    end
 
     local seen = {}
     for _, cut in ipairs(request.cuts) do
@@ -31,8 +37,12 @@ local function validateCuts(player, design, request)
             return errorCode.ErrRequestParam
         end
         local panel = design.panels[cut.panelId]
-        if not panel then return errorCode.PanelNotExist end
-        if panel.hasBeenCut then return errorCode.PanelAlreadyCut end
+        if not panel then
+            return errorCode.PanelNotExist
+        end
+        if panel.hasBeenCut then
+            return errorCode.PanelAlreadyCut
+        end
         seen[cut.panelId] = true
     end
 end
@@ -61,8 +71,14 @@ end
 
 function CuttingSystem:AddCutout(player, cut)
     local design = skynet.server.dressMakeSystem:GetCurrentDesign(player)
-    local request = {designId = cut.designId, fabricId = cut.fabricId, cuts = {cut}}
-    if validateCuts(player, design, request) then return nil end
+    local request = {
+        designId = cut.designId,
+        fabricId = cut.fabricId,
+        cuts = {cut}
+    }
+    if validateCuts(player, design, request) then
+        return nil
+    end
     return addCutout(player.gameData.cuttingSave, design, design.panels[cut.panelId], cut.fabricId, cut)
 end
 
@@ -80,34 +96,72 @@ function CuttingSystem:CompleteCut(player, c2sData, s2cData)
     for i, cut in ipairs(request.cuts) do
         local panel = design.panels[cut.panelId]
         local cutout = addCutout(player.gameData.cuttingSave, design, panel, request.fabricId, cut)
-        results[i] = {panel = panel, cutout = cutout}
+        results[i] = {
+            panel = panel,
+            cutout = cutout
+        }
     end
     s2cData.code = errorInfo.Suc
-    s2cData.data = pb.encode("S2CCompleteCut", {designId = design.designId, results = results})
+    s2cData.data = pb.encode("S2CCompleteCut", {
+        designId = design.designId,
+        results = results
+    })
 end
 
 function CuttingSystem:RemoveCutout(player, undo)
     local dress = skynet.server.dressMakeSystem
     local design = dress:GetCurrentDesign(player)
-    if not design or design.designId ~= undo.designId then
-        return nil
+    if not design then
+        return nil, errorCode.DesignNotExist
     end
+    if design.designId ~= undo.designId then
+        return nil, errorCode.DesignMismatch
+    end
+
     local panel = dress:GetPanel(design, undo.panelId)
-    if not panel or not panel.hasBeenCut or panel.placedOnMannequin or panel.cutoutId ~= undo.cutoutId then
-        return nil
+    if not panel then
+        return nil, errorCode.PanelNotExist
+    end
+    if not panel.hasBeenCut then
+        return nil, errorCode.PanelNotCut
+    end
+    if panel.placedOnMannequin then
+        return nil, errorCode.PanelAlreadyPlaced
+    end
+    if panel.cutoutId ~= undo.cutoutId then
+        return nil, errorCode.CutoutMismatch
     end
 
     -- 原布卷可能已耗尽。只移除原孔洞，保留同款新布上的孔洞和现有布长。
+    local fabricId = panel.fabricId
     local all = player.gameData.cuttingSave.conformCutouts
-    local holes = all[panel.fabricId]
+    local holes = all[fabricId]
     if holes then
         holes[panel.cutoutId] = nil
         if not next(holes) then
-            all[panel.fabricId] = nil
+            all[fabricId] = nil
         end
     end
-    dress:ResetPanelCut(design, panel, undo.relatedJoinIds)
-    return panel
+    local removed = dress:ResetPanelCut(design, panel, undo.relatedJoinIds)
+    return panel, errorInfo.Suc, fabricId, removed
+end
+
+function CuttingSystem:UndoCut(player, c2sData, s2cData)
+    local request = pb.decode("C2SUndoCut", c2sData.data)
+    local panel, code, fabricId, removed = self:RemoveCutout(player, request)
+    s2cData.code = code
+    if code ~= errorInfo.Suc then
+        return
+    end
+
+    -- 纸样已经重置，单独返回原布料和孔洞 ID，供客户端清理对应的遮罩。
+    s2cData.data = pb.encode("S2CUndoCut", {
+        designId = request.designId,
+        panel = panel,
+        fabricId = fabricId,
+        cutoutId = request.cutoutId,
+        removedJoinIds = removed
+    })
 end
 
 -- 整卷耗尽时只清空该卷的孔洞，已经裁下的衣片仍然可用。
@@ -123,7 +177,9 @@ function CuttingSystem:GetLoginData(player)
             cutouts[#cutouts + 1] = table.deeoCopy(cutout)
         end
     end
-    return {cutouts = cutouts}
+    return {
+        cutouts = cutouts
+    }
 end
 
 skynet.server.cuttingSystem = CuttingSystem

@@ -59,7 +59,10 @@ ErrorInfo.ErrorCode = {
     DesignNotExist = 2301,
     DesignMismatch = 2302,
     PanelNotExist = 2303,
-    PanelAlreadyCut = 2304
+    PanelAlreadyCut = 2304,
+    PanelNotCut = 2305,
+    PanelAlreadyPlaced = 2306,
+    CutoutMismatch = 2307
 }
 
 -- 消息提示
@@ -109,5 +112,8 @@ ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.DesignNotExist] = "请先确认服装设�
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.DesignMismatch] = "当前设计已变更"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.PanelNotExist] = "当前设计中找不到该裁片"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.PanelAlreadyCut] = "裁片已裁剪，请勿重复提交"
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.PanelNotCut] = "该纸样尚未裁剪"
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.PanelAlreadyPlaced] = "请先从人台取下衣片"
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.CutoutMismatch] = "裁剪记录已变更，请重新选择衣片"
 
 return ErrorInfo
