@@ -77,6 +77,7 @@ function GameServer:Init()
     self.GameCMD[pb.enum("MsgType", "PurchaseAccessory")] = {shopSystem, shopSystem.PurchaseAccessory}
     self.GameCMD[pb.enum("MsgType", "PurchaseFabric")] = {shopSystem, shopSystem.PurchaseFabric}
     self.GameCMD[pb.enum("MsgType", "DiscardFabricFront")] = {storageSystem, storageSystem.DiscardFabricFront}
+    self.GameCMD[pb.enum("MsgType", "ConfirmDressDesign")] = {dressMakeSystem, dressMakeSystem.ConfirmDressDesign}
 
     -- 游戏到游戏指令
     self.Game2GameCMD = {}

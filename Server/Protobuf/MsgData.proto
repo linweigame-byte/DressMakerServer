@@ -33,6 +33,9 @@ enum MsgType
   /*----------------------仓库系统----------------------*/
   DiscardFabricFront = 102001;   //丢弃布头
 
+  /*----------------------制衣系统----------------------*/
+  ConfirmDressDesign = 103001;  //确认服装设计
+
   /*----------------------作弊系统----------------------*/
   CtChangeCoin = 999001;    //作弊器 修改金币
 }
@@ -309,4 +312,29 @@ message SewnJoinData
 {
   string joinId = 1;
   float quality = 2;     //0～100
+}
+
+/*----------------------制衣系统----------------------*/
+
+//确认设计请求。裁片清单由服务端根据所选款式的 zones 生成。
+message C2SConfirmDressDesign
+{
+  string npcId = 1;                       //顾客 ID
+  string questId = 2;                     //委托配置 ID
+  MeasurementData measurements = 3;       //顾客三围（厘米）
+  string bodiceId = 4;
+  string collarId = 5;
+  string skirtLayer1Id = 6;
+  string skirtLayer2Id = 7;
+  string skirtLayer3Id = 8;
+  string leftSleeveId = 9;
+  string rightSleeveId = 10;
+  MeasurementData patternSize = 11;       //制版尺寸（厘米）
+  MannequinShapeData mannequinShape = 12; //确认时的人台形状
+}
+
+//确认设计成功返回，复用登录时的设计结构。
+message S2CConfirmDressDesign
+{
+  DressDesignData design = 1;   //包含服务端分配的设计 ID 和初始裁片清单
 }

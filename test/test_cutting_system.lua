@@ -2,11 +2,22 @@
 dofile("Server/Config/config.path")
 package.path = lua_path
 package.loaded.skynet = {server = {}}
-package.loaded.pb = {}
+-- 业务测试直接传递消息表，同时检查确认设计使用的请求和返回类型。
+package.loaded.pb = {
+    decode = function(name, data)
+        assert(name == "C2SConfirmDressDesign")
+        return data
+    end,
+    encode = function(name, data)
+        assert(name == "S2CConfirmDressDesign")
+        return data
+    end,
+}
 package.loaded.protoc = {}
 package.loaded.Log = {}
 local config = require "GameConfig"
 local json = require "json"
+local errors = require("ErrorInfo").ErrorCode
 local db = require "DBData"
 local fields = require "PlayerFields"
 local dress = require "System.DressMakeSystem"
@@ -34,18 +45,51 @@ local data = {
     leftSleeveId = "ChanterelleSleeve", rightSleeveId = "NoRightSleeve",
 }
 
--- 错误层级、袖侧和未解锁款式都不能留下半份设计。
+local function confirm(request, code)
+    local save = player.gameData.dressMakeSave
+    local previous = json:encode(save)
+    local response = {}
+    dress:ConfirmDressDesign(player, {data = request}, response)
+    assert(response.code == code, tostring(response.code))
+    if code ~= 0 then
+        assert(not response.data and previous == json:encode(save))
+    end
+    return response.data
+end
+
+-- 拒绝错误参数和未解锁的款式，不能留下半份设计或消耗设计编号。
+for _, field in ipairs({"npcId", "questId", "bodiceId", "skirtLayer1Id", "measurements", "patternSize", "mannequinShape"}) do
+    local request = table.deeoCopy(data)
+    request[field] = nil
+    confirm(request, errors.ErrRequestParam)
+end
+local invalid = table.deeoCopy(data)
+invalid.measurements.chest = 0
+confirm(invalid, errors.ErrRequestParam)
+invalid.measurements.chest = 85
+invalid.mannequinShape.hips = 1.1
+confirm(invalid, errors.ErrRequestParam)
 data.skirtLayer2Id = "FrillSkirt"
-assert(not dress:CreateDesign(player, data))
+confirm(data, errors.ErrRequestParam)
 data.skirtLayer2Id = "RuffleSkirt"
 data.rightSleeveId = "ChanterelleSleeve"
-assert(not dress:CreateDesign(player, data))
+confirm(data, errors.ErrRequestParam)
+data.rightSleeveId = "missing"
+confirm(data, errors.NoExistCfg)
 data.rightSleeveId = "NoRightSleeve"
 player.gameData.dressMakeSave.allUnlockedBodices.DelilahBodice = nil
-assert(not dress:CreateDesign(player, data))
+confirm(data, errors.StyleLocked)
 dress:InitPlayer(player)
-local design = assert(dress:CreateDesign(player, data))
-assert(not dress:CreateDesign(player, data))
+
+-- 全零人台变形有效，确认回包和重登应恢复同一设计。
+data.mannequinShape = {chest = 0, waist = 0, hips = 0}
+local result = confirm(data, 0).design
+local design = assert(dress:GetCurrentDesign(player))
+assert(result.designId == "1" and result.designId == design.designId)
+assert(result.measurements.chest == 85 and result.patternSize.chest == 86 and result.mannequinShape.hips == 0)
+assert(#result.panels == 67 and #result.sewnJoins == 0)
+assert(json:encode(result) == json:encode(dress:GetLoginData(player).currentDesign))
+confirm(data, errors.DesignAlreadyExist)
 local count = 0
 for id, panel in pairs(design.panels) do
     assert(id == panel.panelId)

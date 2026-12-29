@@ -1,5 +1,8 @@
 local skynet = require "skynet"
 local oo = require "Class"
+local pb = require "pb"
+local errorInfo = require "ErrorInfo"
+local errorCode = errorInfo.ErrorCode
 local tableUtility = require "TableUtility"
 local DressMakeSystem = oo.class()
 
@@ -37,22 +40,22 @@ end
 -- 按所选款式的 zones 建立纸样清单，无领、无袖等空 zones 不产生裁片。
 local function addPanels(player, panels, componentType, id, unlocked, layer, isLeft)
     if not id or id == "" then
-        return true
+        return
     end
     local definition = skynet.server.gameConfig:GetPlayerAllCfg(player, componentType .. "Definition")[id]
-    if not definition or not unlocked[id] then
-        return false
+    if not definition then
+        return errorCode.NoExistCfg
     end
-    if layer and definition.layer ~= layer then
-        return false
+    if not unlocked[id] then
+        return errorCode.StyleLocked
     end
-    if isLeft ~= nil and definition.isLeft ~= isLeft then
-        return false
+    if (layer and definition.layer ~= layer) or (isLeft ~= nil and definition.isLeft ~= isLeft) then
+        return errorCode.ErrRequestParam
     end
 
     for _, panelId in ipairs(definition.zones) do
         if panels[panelId] then
-            return false
+            return errorCode.NoExistCfg
         end
         panels[panelId] = {
             componentType = componentType,
@@ -62,41 +65,72 @@ local function addPanels(player, panels, componentType, id, unlocked, layer, isL
             placedOnMannequin = false
         }
     end
-    return true
+end
+
+-- 顾客读数和制版尺寸均为正数，人台变形参数则允许取 0。
+local function validMeasurements(size)
+    local function positive(value)
+        return value and value > 0 and value < math.huge
+    end
+    return size and positive(size.chest) and positive(size.waist) and positive(size.hips)
+end
+
+local function validShape(shape)
+    local function inRange(value)
+        return value >= 0 and value <= 1
+    end
+    return shape and inRange(shape.chest) and inRange(shape.waist) and inRange(shape.hips)
 end
 
 function DressMakeSystem:CreateDesign(player, data)
-    if self:GetCurrentDesign(player) or not data.bodiceId or data.bodiceId == "" then
-        return nil
+    if self:GetCurrentDesign(player) then
+        return nil, errorCode.DesignAlreadyExist
+    end
+    -- 当前委托由客户端生成，暂时只检查顾客和委托 ID 是否填写。
+    if not data.npcId or data.npcId == "" or not data.questId or data.questId == "" or not data.bodiceId or
+        data.bodiceId == "" then
+        return nil, errorCode.ErrRequestParam
+    end
+    if not validMeasurements(data.measurements) or not validMeasurements(data.patternSize) or
+        not validShape(data.mannequinShape) then
+        return nil, errorCode.ErrRequestParam
     end
 
-    -- 先在临时表中生成所有裁片，款式无效时不写入半份设计。
+    -- 先在临时表中生成所有裁片，校验通过后才分配设计编号、写入存档。
     local save = player.gameData.dressMakeSave
     local panels = {}
-    if not addPanels(player, panels, "Bodice", data.bodiceId, save.allUnlockedBodices) then
-        return nil
+    local err = addPanels(player, panels, "Bodice", data.bodiceId, save.allUnlockedBodices)
+    if err then
+        return nil, err
     end
+
+    -- 必须要有一层裙子
     local hasSkirt = false
     for layer = 1, 3 do
         local id = data["skirtLayer" .. layer .. "Id"]
         if id and id ~= "" then
-            if not addPanels(player, panels, "Skirt", id, save.allUnlockedSkirts, layer) then
-                return nil
+            err = addPanels(player, panels, "Skirt", id, save.allUnlockedSkirts, layer)
+            if err then
+                return nil, err
             end
             hasSkirt = true
         end
     end
     if not hasSkirt then
-        return nil
+        return nil, errorCode.ErrRequestParam
     end
-    if not addPanels(player, panels, "Collar", data.collarId, save.allUnlockedCollars) then
-        return nil
+
+    err = addPanels(player, panels, "Collar", data.collarId, save.allUnlockedCollars)
+    if err then
+        return nil, err
     end
-    if not addPanels(player, panels, "Sleeve", data.leftSleeveId, save.allUnlockedSleeves, nil, true) then
-        return nil
+    err = addPanels(player, panels, "Sleeve", data.leftSleeveId, save.allUnlockedSleeves, nil, true)
+    if err then
+        return nil, err
     end
-    if not addPanels(player, panels, "Sleeve", data.rightSleeveId, save.allUnlockedSleeves, nil, false) then
-        return nil
+    err = addPanels(player, panels, "Sleeve", data.rightSleeveId, save.allUnlockedSleeves, nil, false)
+    if err then
+        return nil, err
     end
 
     local nextId = save.lastDesignId + 1
@@ -175,32 +209,21 @@ function DressMakeSystem:SetJoinStitched(design, joinId, quality)
     return true
 end
 
-function DressMakeSystem:GetLoginData(player)
-    local save = player.gameData.dressMakeSave
-    local login = {
-        unlockedBodiceIds = tableUtility:TableKeys(save.allUnlockedBodices),
-        unlockedCollarIds = tableUtility:TableKeys(save.allUnlockedCollars),
-        unlockedSkirtIds = tableUtility:TableKeys(save.allUnlockedSkirts),
-        unlockedSleeveIds = tableUtility:TableKeys(save.allUnlockedSleeves)
-    }
-
-    -- 未确认设计时省略 currentDesign，客户端仍可读取已解锁的款式。
-    local design = self:GetCurrentDesign(player)
-    if not design then
-        return login
-    end
-
-    -- 存档按 ID 索引，登录协议按列表下发。复制裁片，避免后续裁剪改写本次登录快照。
+-- 确认成功和重新登录都下发同一份设计结构。存档按 ID 索引，协议按列表传递。
+local function buildDesignData(design)
     local panels, sewnJoins = {}, {}
     for _, panel in pairs(design.panels) do
         panels[#panels + 1] = table.deeoCopy(panel)
     end
     for joinId, quality in pairs(design.sewnJoinQuality) do
         -- 接缝记录存在就表示已经缝好，0 分也要下发。
-        sewnJoins[#sewnJoins + 1] = {joinId = joinId, quality = quality}
+        sewnJoins[#sewnJoins + 1] = {
+            joinId = joinId,
+            quality = quality
+        }
     end
 
-    login.currentDesign = {
+    return {
         designId = design.designId,
         npcId = design.npcId,
         questId = design.questId,
@@ -217,7 +240,32 @@ function DressMakeSystem:GetLoginData(player)
         panels = panels,
         sewnJoins = sewnJoins
     }
-    return login
+end
+
+function DressMakeSystem:GetLoginData(player)
+    local save = player.gameData.dressMakeSave
+    local design = self:GetCurrentDesign(player)
+    return {
+        unlockedBodiceIds = tableUtility:TableKeys(save.allUnlockedBodices),
+        unlockedCollarIds = tableUtility:TableKeys(save.allUnlockedCollars),
+        unlockedSkirtIds = tableUtility:TableKeys(save.allUnlockedSkirts),
+        unlockedSleeveIds = tableUtility:TableKeys(save.allUnlockedSleeves),
+        currentDesign = design and buildDesignData(design)
+    }
+end
+
+function DressMakeSystem:ConfirmDressDesign(player, c2sData, s2cData)
+    local request = pb.decode("C2SConfirmDressDesign", c2sData.data)
+    local design, err = self:CreateDesign(player, request)
+    if not design then
+        s2cData.code = err
+        return
+    end
+
+    s2cData.code = errorInfo.Suc
+    s2cData.data = pb.encode("S2CConfirmDressDesign", {
+        design = buildDesignData(design)
+    })
 end
 
 skynet.server.dressMakeSystem = DressMakeSystem

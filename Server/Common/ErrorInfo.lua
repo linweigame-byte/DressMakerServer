@@ -49,7 +49,11 @@ ErrorInfo.ErrorCode = {
     CoinNotEnough = 2102, -- 金币不足
 
     -- 仓库
-    FabricNotEnough = 2104 -- 布料不存在或剩余长度不足
+    FabricNotEnough = 2104, -- 布料不存在或剩余长度不足
+
+    -- 制衣
+    DesignAlreadyExist = 2201, -- 当前设计已确认
+    StyleLocked = 2202 -- 款式未解锁
 }
 
 -- 消息提示
@@ -93,5 +97,7 @@ ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.AlreadyCreateAccount] = "该设备已经�
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.ProductLocked] = "商品尚未解锁"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.CoinNotEnough] = "金币不足"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.FabricNotEnough] = "布料不存在或剩余长度不足"
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.DesignAlreadyExist] = "当前设计已确认，请先重新设计"
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.StyleLocked] = "款式尚未解锁"
 
 return ErrorInfo
