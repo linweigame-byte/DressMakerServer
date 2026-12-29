@@ -35,6 +35,7 @@ enum MsgType
 
   /*----------------------制衣系统----------------------*/
   ConfirmDressDesign = 103001;  //确认服装设计
+  SetPanelPlaced = 103002;      //放置或取回人台上的裁片
   CloseDressDesign = 103004;    //结束当前设计
 
   /*----------------------裁剪系统----------------------*/
@@ -343,6 +344,21 @@ message C2SConfirmDressDesign
 message S2CConfirmDressDesign
 {
   DressDesignData design = 1;   //包含服务端分配的设计 ID 和初始裁片清单
+}
+
+//仅同步松手后的上台状态。拖动、吸附判断和场景暂放由客户端处理。
+message C2SSetPanelPlaced
+{
+  string designId = 1;
+  string panelId = 2;
+  string cutoutId = 3;          //区分同一纸样撤销重裁前后的衣片
+  bool placedOnMannequin = 4;   //true 放置，false 取回
+}
+
+message S2CSetPanelPlaced
+{
+  string designId = 1;
+  PatternPanelData panel = 2;   //服务端确认的裁片状态
 }
 
 enum CloseDressDesignReason

@@ -5,12 +5,14 @@ package.loaded.skynet = {server = {}}
 -- 业务测试直接传递消息表，同时检查制衣和裁剪的请求及返回类型。
 package.loaded.pb = {
     decode = function(name, data)
-        assert(name == "C2SConfirmDressDesign" or name == "C2SCloseDressDesign" or name == "C2SCompleteCut" or name == "C2SUndoCut"
+        assert(name == "C2SConfirmDressDesign" or name == "C2SCloseDressDesign"
+            or name == "C2SSetPanelPlaced" or name == "C2SCompleteCut" or name == "C2SUndoCut"
             or name == "C2SDiscardFabricFront" or name == "C2SPurchaseFabric")
         return data
     end,
     encode = function(name, data)
-        assert(name == "S2CConfirmDressDesign" or name == "S2CCloseDressDesign" or name == "S2CCompleteCut" or name == "S2CUndoCut"
+        assert(name == "S2CConfirmDressDesign" or name == "S2CCloseDressDesign"
+            or name == "S2CSetPanelPlaced" or name == "S2CCompleteCut" or name == "S2CUndoCut"
             or name == "S2CDiscardFabricFront" or name == "S2CPurchaseFabric")
         return data
     end,
@@ -106,13 +108,35 @@ roll.length, roll.startOffset = 2.5, 0.5
 local cut = {designId = design.designId, panelId = "DelilahBodice_V0_P0",
     fabricId = fabricId, x = 1.25, y = 0.3, angle = 45, maxX = 1.55}
 local panel = dress:GetPanel(design, cut.panelId)
-assert(not dress:SetPanelPlacement(panel, true))
+local function place(request, expected)
+    local before = json:encode(player.gameData)
+    local response = {}
+    dress:SetPanelPlaced(player, {data = request}, response)
+    assert(response.code == expected)
+    if expected ~= 0 then
+        assert(not response.data and before == json:encode(player.gameData))
+        return
+    end
+    local result = response.data
+    assert(result.designId == request.designId and result.panel.panelId == request.panelId)
+    assert(result.panel.cutoutId == request.cutoutId and result.panel.placedOnMannequin == request.placedOnMannequin)
+end
+local placement = {designId = design.designId, panelId = cut.panelId, cutoutId = "old", placedOnMannequin = true}
+place(placement, errors.PanelNotCut)
 local first = assert(cutting:AddCutout(player, cut))
 assert(first.componentType == "Bodice" and first.panelId == cut.panelId)
 assert(panel.hasBeenCut and panel.cutX == cut.x and panel.cutoutId == first.id)
 assert(first.patternSize ~= design.patternSize and first.mannequinShape ~= design.mannequinShape)
 assert(not cutting:AddCutout(player, cut) and not cutting:GetCutout(other, fabricId, first.id))
-assert(dress:SetPanelPlacement(panel, true))
+place({designId = "old"}, errors.DesignMismatch)
+place({designId = design.designId, panelId = "missing"}, errors.PanelNotExist)
+place(placement, errors.CutoutMismatch)
+placement.cutoutId = first.id
+place(placement, 0)
+place(placement, 0)
+for _, item in ipairs(dress:GetLoginData(player).currentDesign.panels) do
+    if item.panelId == panel.panelId then assert(item.placedOnMannequin) end
+end
 assert(dress:SetJoinStitched(design, "a", 0) and not dress:SetJoinStitched(design, "a", 50))
 assert(dress:SetJoinStitched(design, "b", 80))
 local undo = {designId = design.designId, panelId = cut.panelId,
@@ -129,7 +153,10 @@ local function submitUndo(request, expected)
 end
 
 submitUndo(undo, errors.PanelAlreadyPlaced)
-assert(dress:SetPanelPlacement(panel, false))
+placement.placedOnMannequin = false
+place(placement, 0)
+assert(not panel.placedOnMannequin and panel.cutX == cut.x and design.sewnJoinQuality.a == 0)
+assert(cutting:GetCutout(player, fabricId, first.id) == first)
 submitUndo({designId = "old", panelId = cut.panelId}, errors.DesignMismatch)
 submitUndo({designId = design.designId, panelId = "missing"}, errors.PanelNotExist)
 undo.relatedJoinIds = {"a", "a", "absent"}
@@ -146,6 +173,7 @@ assert(roll.length == 2.5 and roll.startOffset == 0.5)
 -- 重裁后旧撤销失效。整卷用尽、同款重购后仍能撤销旧衣片，不能删掉新卷孔洞。
 local second = assert(cutting:AddCutout(player, cut))
 assert(second.id ~= first.id)
+place(placement, errors.CutoutMismatch)
 submitUndo(undo, errors.CutoutMismatch)
 undo.cutoutId = second.id
 -- 从真实购买和丢弃入口验证续购、耗尽及重新入库，不能在测试里手动清理孔洞。
@@ -188,6 +216,12 @@ assert(cutting:GetCutout(player, "LinenCoolGrey", otherCut.id) == otherCut)
 assert(#cutting:GetLoginData(player).cutouts == 1)
 cut.panelId = "DelilahBodice_V0_P1"
 assert(not cutting:AddCutout(player, cut))
+-- 孔洞已经清除，旧卷裁下的衣片仍可以放置和取回。
+placement.cutoutId = second.id
+placement.placedOnMannequin = true
+place(placement, 0)
+placement.placedOnMannequin = false
+place(placement, 0)
 local rebought = buy(3)
 assert(rebought.length == 3 and rebought.startOffset == 0 and storage:GetFabric(player, fabricId) ~= roll)
 assert(not cutting:GetCutout(player, fabricId, second.id))
@@ -203,6 +237,7 @@ dress:InitPlayer(player)
 assert(dress:GetPanel(dress:GetCurrentDesign(player), cut.panelId).cutoutId == third.id)
 assert(dress:ClearDesign(player, design.designId))
 submitUndo(undo, errors.DesignNotExist)
+place(placement, errors.DesignNotExist)
 local nextDesign = assert(dress:CreateDesign(player, data))
 assert(nextDesign.designId ~= design.designId and not dress:ClearDesign(player, design.designId))
 assert(not cutting:AddCutout(player, cut))

@@ -277,6 +277,41 @@ function DressMakeSystem:ConfirmDressDesign(player, c2sData, s2cData)
     })
 end
 
+function DressMakeSystem:SetPanelPlaced(player, c2sData, s2cData)
+    local request = pb.decode("C2SSetPanelPlaced", c2sData.data)
+    local design = self:GetCurrentDesign(player)
+    if not design then
+        s2cData.code = errorCode.DesignNotExist
+        return
+    end
+    if design.designId ~= request.designId then
+        s2cData.code = errorCode.DesignMismatch
+        return
+    end
+
+    -- 原布卷可能已耗尽，衣片仍可上台。用裁剪编号排除同一纸样重裁前的旧请求。
+    local panel = self:GetPanel(design, request.panelId)
+    if not panel then
+        s2cData.code = errorCode.PanelNotExist
+        return
+    end
+    if panel.hasBeenCut and panel.cutoutId ~= request.cutoutId then
+        s2cData.code = errorCode.CutoutMismatch
+        return
+    end
+    if not self:SetPanelPlacement(panel, request.placedOnMannequin) then
+        s2cData.code = errorCode.PanelNotCut
+        return
+    end
+
+    -- 直接设置目标状态，重复提交不会反向切换。取回时保留裁剪记录和接缝质量。
+    s2cData.code = errorInfo.Suc
+    s2cData.data = pb.encode("S2CSetPanelPlaced", {
+        designId = design.designId,
+        panel = panel
+    })
+end
+
 function DressMakeSystem:CloseDressDesign(player, c2sData, s2cData)
     local request = pb.decode("C2SCloseDressDesign", c2sData.data)
     if request.reason ~= "Redesign" then
