@@ -6,13 +6,13 @@ package.loaded.skynet = {server = {}}
 package.loaded.pb = {
     decode = function(name, data)
         assert(name == "C2SConfirmDressDesign" or name == "C2SCloseDressDesign"
-            or name == "C2SSetPanelPlaced" or name == "C2SCompleteCut" or name == "C2SUndoCut"
+            or name == "C2SSetPanelPlaced" or name == "C2SCompleteSewing" or name == "C2SCompleteCut" or name == "C2SUndoCut"
             or name == "C2SDiscardFabricFront" or name == "C2SPurchaseFabric")
         return data
     end,
     encode = function(name, data)
         assert(name == "S2CConfirmDressDesign" or name == "S2CCloseDressDesign"
-            or name == "S2CSetPanelPlaced" or name == "S2CCompleteCut" or name == "S2CUndoCut"
+            or name == "S2CSetPanelPlaced" or name == "S2CCompleteSewing" or name == "S2CCompleteCut" or name == "S2CUndoCut"
             or name == "S2CDiscardFabricFront" or name == "S2CPurchaseFabric")
         return data
     end,
@@ -137,8 +137,44 @@ place(placement, 0)
 for _, item in ipairs(dress:GetLoginData(player).currentDesign.panels) do
     if item.panelId == panel.panelId then assert(item.placedOnMannequin) end
 end
-assert(dress:SetJoinStitched(design, "a", 0) and not dress:SetJoinStitched(design, "a", 50))
-assert(dress:SetJoinStitched(design, "b", 80))
+local sewing = {designId = design.designId, joinId = "a", quality = 0, requiredPanels = {}}
+local function sew(expected, score)
+    local before = json:encode(player.gameData)
+    local response = {}
+    dress:CompleteSewing(player, {data = sewing}, response)
+    assert(response.code == expected, tostring(response.code))
+    if expected ~= 0 then
+        assert(not response.data and before == json:encode(player.gameData))
+        return
+    end
+    assert(response.data.designId == sewing.designId and response.data.sewnJoin.joinId == sewing.joinId)
+    assert(response.data.sewnJoin.quality == score and design.sewnJoinQuality[sewing.joinId] == score)
+end
+sew(errors.ErrRequestParam)
+sewing.designId = "old"
+sew(errors.DesignMismatch)
+sewing.designId = design.designId
+local ref = {panelId = cut.panelId, cutoutId = first.id}
+sewing.requiredPanels = {ref, ref}
+sew(errors.ErrRequestParam)
+sewing.requiredPanels = {ref, {panelId = "missing"}}
+sew(errors.PanelNotExist)
+sewing.requiredPanels[2].panelId = "DelilahBodice_V0_P1"
+sew(errors.PanelNotCut)
+sewing.requiredPanels = {ref}
+sewing.joinId = ""
+sew(errors.ErrRequestParam)
+sewing.joinId = "a"
+for _, invalid in ipairs({-1, 101, math.huge, 0/0}) do
+    sewing.quality = invalid
+    sew(errors.ErrRequestParam)
+end
+sewing.quality = 0
+sew(0, 0)
+sewing.quality = 100
+sew(0, 0)
+sewing.joinId, sewing.quality = "b", 80
+sew(0, 80)
 local undo = {designId = design.designId, panelId = cut.panelId,
     cutoutId = first.id, relatedJoinIds = {"a"}}
 local function submitUndo(request, expected)
@@ -156,6 +192,8 @@ submitUndo(undo, errors.PanelAlreadyPlaced)
 placement.placedOnMannequin = false
 place(placement, 0)
 assert(not panel.placedOnMannequin and panel.cutX == cut.x and design.sewnJoinQuality.a == 0)
+sewing.joinId = "c"
+sew(errors.PanelNotPlaced)
 assert(cutting:GetCutout(player, fabricId, first.id) == first)
 submitUndo({designId = "old", panelId = cut.panelId}, errors.DesignMismatch)
 submitUndo({designId = design.designId, panelId = "missing"}, errors.PanelNotExist)
@@ -173,6 +211,7 @@ assert(roll.length == 2.5 and roll.startOffset == 0.5)
 -- 重裁后旧撤销失效。整卷用尽、同款重购后仍能撤销旧衣片，不能删掉新卷孔洞。
 local second = assert(cutting:AddCutout(player, cut))
 assert(second.id ~= first.id)
+sew(errors.CutoutMismatch)
 place(placement, errors.CutoutMismatch)
 submitUndo(undo, errors.CutoutMismatch)
 undo.cutoutId = second.id
@@ -238,6 +277,7 @@ assert(dress:GetPanel(dress:GetCurrentDesign(player), cut.panelId).cutoutId == t
 assert(dress:ClearDesign(player, design.designId))
 submitUndo(undo, errors.DesignNotExist)
 place(placement, errors.DesignNotExist)
+sew(errors.DesignNotExist)
 local nextDesign = assert(dress:CreateDesign(player, data))
 assert(nextDesign.designId ~= design.designId and not dress:ClearDesign(player, design.designId))
 assert(not cutting:AddCutout(player, cut))

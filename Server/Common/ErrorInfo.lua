@@ -62,7 +62,8 @@ ErrorInfo.ErrorCode = {
     PanelAlreadyCut = 2304,
     PanelNotCut = 2305,
     PanelAlreadyPlaced = 2306,
-    CutoutMismatch = 2307
+    CutoutMismatch = 2307,
+    PanelNotPlaced = 2308
 }
 
 -- 消息提示
@@ -115,5 +116,7 @@ ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.PanelAlreadyCut] = "裁片已裁剪，请
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.PanelNotCut] = "该纸样尚未裁剪"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.PanelAlreadyPlaced] = "请先从人台取下衣片"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.CutoutMismatch] = "裁剪记录已变更，请重新选择衣片"
+
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.PanelNotPlaced] = "请先将接缝所需的衣片放到人台上"
 
 return ErrorInfo

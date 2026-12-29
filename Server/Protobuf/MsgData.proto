@@ -36,6 +36,7 @@ enum MsgType
   /*----------------------制衣系统----------------------*/
   ConfirmDressDesign = 103001;  //确认服装设计
   SetPanelPlaced = 103002;      //放置或取回人台上的裁片
+  CompleteSewing = 103003;      //完成一条接缝
   CloseDressDesign = 103004;    //结束当前设计
 
   /*----------------------裁剪系统----------------------*/
@@ -359,6 +360,28 @@ message S2CSetPanelPlaced
 {
   string designId = 1;
   PatternPanelData panel = 2;   //服务端确认的裁片状态
+}
+
+//同一纸样撤销重裁后会产生新的裁剪编号。
+message SewingPanelRef
+{
+  string panelId = 1;
+  string cutoutId = 2;
+}
+
+//仅在本段缝纫完成时提交。路径、针迹和实时评分由客户端计算。
+message C2SCompleteSewing
+{
+  string designId = 1;
+  string joinId = 2;
+  float quality = 3;                         //0～100
+  repeated SewingPanelRef requiredPanels = 4; //含主动片和全部依赖片
+}
+
+message S2CCompleteSewing
+{
+  string designId = 1;
+  SewnJoinData sewnJoin = 2; //与登录恢复使用同一份接缝结果
 }
 
 enum CloseDressDesignReason

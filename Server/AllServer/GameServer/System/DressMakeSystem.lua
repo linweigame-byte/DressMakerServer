@@ -312,6 +312,61 @@ function DressMakeSystem:SetPanelPlaced(player, c2sData, s2cData)
     })
 end
 
+-- 接缝路径与依赖关系由客户端的款式配置生成，逐一核对提交的衣片仍属于本次裁剪。
+local function validateSewing(design, request)
+    if not design then
+        return errorCode.DesignNotExist
+    end
+    if design.designId ~= request.designId then
+        return errorCode.DesignMismatch
+    end
+    if request.joinId == "" or not request.requiredPanels or #request.requiredPanels == 0 then
+        return errorCode.ErrRequestParam
+    end
+    local seen = {}
+    for _, ref in ipairs(request.requiredPanels) do
+        if seen[ref.panelId] then
+            return errorCode.ErrRequestParam
+        end
+        seen[ref.panelId] = true
+        local panel = design.panels[ref.panelId]
+        if not panel then
+            return errorCode.PanelNotExist
+        end
+        if not panel.hasBeenCut then
+            return errorCode.PanelNotCut
+        end
+        if panel.cutoutId ~= ref.cutoutId then
+            return errorCode.CutoutMismatch
+        end
+        if not panel.placedOnMannequin then
+            return errorCode.PanelNotPlaced
+        end
+    end
+end
+
+function DressMakeSystem:CompleteSewing(player, c2sData, s2cData)
+    local request = pb.decode("C2SCompleteSewing", c2sData.data)
+    local design = self:GetCurrentDesign(player)
+    local err = validateSewing(design, request)
+    if err then
+        s2cData.code = err
+        return
+    end
+
+    -- 首次完成时写入质量，重复提交沿用原分数。0 分也表示这条接缝已经完成。
+    local joinId = request.joinId
+    if design.sewnJoinQuality[joinId] == nil and not self:SetJoinStitched(design, joinId, request.quality) then
+        s2cData.code = errorCode.ErrRequestParam
+        return
+    end
+    s2cData.code = errorInfo.Suc
+    s2cData.data = pb.encode("S2CCompleteSewing", {
+        designId = design.designId,
+        sewnJoin = {joinId = joinId, quality = design.sewnJoinQuality[joinId]}
+    })
+end
+
 function DressMakeSystem:CloseDressDesign(player, c2sData, s2cData)
     local request = pb.decode("C2SCloseDressDesign", c2sData.data)
     if request.reason ~= "Redesign" then
