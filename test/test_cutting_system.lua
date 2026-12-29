@@ -5,11 +5,13 @@ package.loaded.skynet = {server = {}}
 -- 业务测试直接传递消息表，同时检查制衣和裁剪的请求及返回类型。
 package.loaded.pb = {
     decode = function(name, data)
-        assert(name == "C2SConfirmDressDesign" or name == "C2SCompleteCut" or name == "C2SUndoCut")
+        assert(name == "C2SConfirmDressDesign" or name == "C2SCompleteCut" or name == "C2SUndoCut"
+            or name == "C2SDiscardFabricFront" or name == "C2SPurchaseFabric")
         return data
     end,
     encode = function(name, data)
-        assert(name == "S2CConfirmDressDesign" or name == "S2CCompleteCut" or name == "S2CUndoCut")
+        assert(name == "S2CConfirmDressDesign" or name == "S2CCompleteCut" or name == "S2CUndoCut"
+            or name == "S2CDiscardFabricFront" or name == "S2CPurchaseFabric")
         return data
     end,
 }
@@ -23,7 +25,9 @@ local fields = require "PlayerFields"
 local dress = require "System.DressMakeSystem"
 local storage = require "System.StorageSystem"
 local cutting = require "System.CuttingSystem"
-for _, name in ipairs({"SValue", "BodiceDefinition", "SkirtDefinition", "CollarDefinition", "SleeveDefinition"}) do
+local shop = require "System.ShopSystem"
+local resources = require "System.ResourceSystem"
+for _, name in ipairs({"SValue", "Fabric", "Accessory", "BodiceDefinition", "SkirtDefinition", "CollarDefinition", "SleeveDefinition"}) do
     config:LoadOneJson("GameConfig", "Server/Config/GameConfig/" .. name .. "_data.json")
 end
 
@@ -144,12 +148,49 @@ local second = assert(cutting:AddCutout(player, cut))
 assert(second.id ~= first.id)
 submitUndo(undo, errors.CutoutMismatch)
 undo.cutoutId = second.id
-player.gameData.storageSave.allFabrics[fabricId] = nil
-cutting:RemoveFabricCutouts(player, fabricId)
-assert(panel.hasBeenCut and not cutting:GetCutout(player, fabricId, second.id))
+-- 从真实购买和丢弃入口验证续购、耗尽及重新入库，不能在测试里手动清理孔洞。
+resources:InitPlayer(player)
+shop:InitPlayer(player)
+local function buy(amount)
+    local response = {}
+    shop:PurchaseFabric(player, {data = {fabricId = fabricId, amount = amount}}, response)
+    assert(response.code == 0)
+    return response.data.fabric
+end
+local function discard(length, expected)
+    local response = {}
+    storage:DiscardFabricFront(player, {data = {fabricId = fabricId, length = length}}, response)
+    assert(response.code == expected)
+    return response.data and response.data.fabric
+end
+
+local otherCut = assert(cutting:AddCutout(player, {
+    designId = design.designId, panelId = "DelilahBodice_V0_P4", fabricId = "LinenCoolGrey",
+    x = 0.4, y = 0, angle = 0
+}))
+local originalPanel = json:encode(panel)
+discard(3, errors.FabricNotEnough)
+assert(roll.length == 2.5 and roll.startOffset == 0.5)
+local partial = discard(0.5, 0)
+assert(partial.length == 2 and partial.startOffset == 1)
+local extended = buy(2)
+assert(extended.length == 4 and extended.startOffset == 1)
+assert(storage:GetFabric(player, fabricId) == roll)
+assert(cutting:GetCutout(player, fabricId, second.id) == second and second.x == 1.25)
+assert(json:encode(panel) == originalPanel and #cutting:GetLoginData(player).cutouts == 2)
+
+-- 尾差小于 0.1 毫米时也要走整卷清理，不能影响另一种布料或已裁片。
+local empty = discard(4 - 0.00005, 0)
+assert(empty.fabricId == fabricId and empty.length == 0 and empty.startOffset == 0)
+assert(not storage:GetFabric(player, fabricId) and not player.gameData.cuttingSave.conformCutouts[fabricId])
+assert(json:encode(panel) == originalPanel and panel.hasBeenCut)
+assert(cutting:GetCutout(player, "LinenCoolGrey", otherCut.id) == otherCut)
+assert(#cutting:GetLoginData(player).cutouts == 1)
 cut.panelId = "DelilahBodice_V0_P1"
 assert(not cutting:AddCutout(player, cut))
-storage:AddFabric(player, fabricId, 3)
+local rebought = buy(3)
+assert(rebought.length == 3 and rebought.startOffset == 0 and storage:GetFabric(player, fabricId) ~= roll)
+assert(not cutting:GetCutout(player, fabricId, second.id))
 local third = assert(cutting:AddCutout(player, cut))
 local oldRollUndo = submitUndo(undo, 0)
 assert(oldRollUndo.panel == panel and oldRollUndo.cutoutId == second.id)

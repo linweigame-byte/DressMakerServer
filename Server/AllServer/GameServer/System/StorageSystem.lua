@@ -46,7 +46,12 @@ function StorageSystem:GetFabric(player, id)
 end
 
 function StorageSystem:AddFabric(player, id, length)
-    return addFabric(player.gameData.storageSave.allFabrics, id, length)
+    local fabrics = player.gameData.storageSave.allFabrics
+    -- 续购沿用原卷的起点和孔洞。没有库存时是新卷，不继承同款旧卷的消耗记录。
+    if not fabrics[id] then
+        skynet.server.cuttingSystem:RemoveFabricCutouts(player, id)
+    end
+    return addFabric(fabrics, id, length)
 end
 
 function StorageSystem:GetFabricStock(player, id)
@@ -75,11 +80,12 @@ function StorageSystem:DiscardFabricFront(player, c2sData, s2cData)
 
     local fabric
     if length >= roll.length - cutLengthTolerance then
-        -- 耗尽后移除布卷，回包保留原 ID 和零长度，方便客户端删除对应库存。
+        -- 整卷耗尽时一并移除该卷的永久孔洞，已裁衣片仍保留原花纹坐标和孔洞 ID。
+        skynet.server.cuttingSystem:RemoveFabricCutouts(player, id)
         player.gameData.storageSave.allFabrics[id] = nil
         fabric = {fabricId = id, length = 0, startOffset = 0}
     else
-        -- 从前端丢弃时，起点前移相同距离，布卷末端的绝对位置保持不变。
+        -- 部分丢弃只移动布卷起点，孔洞和衣片使用的绝对坐标保持不变。
         roll.length = roll.length - length
         roll.startOffset = roll.startOffset + length
         fabric = self:GetFabricStock(player, id)
