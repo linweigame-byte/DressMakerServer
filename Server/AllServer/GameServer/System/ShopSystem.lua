@@ -37,44 +37,65 @@ function ShopSystem:GetLoginData(player)
     }
 end
 
+-- 配饰和布料单次均可购买 1～10 个单位，按玩家对应的配表计价。
+local function chargePurchase(player, catalogName, unlocked, id, amount)
+    if not id or id == "" or not amount or amount < 1 or amount > 10 then
+        return errorInfo.ErrorCode.ErrRequestParam
+    end
+
+    local product = skynet.server.gameConfig:GetPlayerAllCfg(player, catalogName)[id]
+    local unitCost = product and math.tointeger(product.cost)
+    if not unitCost or unitCost < 0 then
+        return errorInfo.ErrorCode.NoExistCfg
+    end
+    if not unlocked[id] then
+        return errorInfo.ErrorCode.ProductLocked
+    end
+
+    local resource = skynet.server.resourceSystem
+    if unitCost == 0 then
+        return errorInfo.Suc, resource:GetCoin(player)
+    end
+
+    local coin = resource:ReduceCoin(player, unitCost * amount)
+    if not coin then
+        return errorInfo.ErrorCode.CoinNotEnough
+    end
+    return errorInfo.Suc, coin
+end
+
 function ShopSystem:PurchaseAccessory(player, c2sData, s2cData)
     local request = pb.decode("C2SPurchaseAccessory", c2sData.data)
     local id = request.accessoryId
     local amount = math.tointeger(request.amount)
-    if not id or id == "" or not amount or amount < 1 or amount > 10 then -- 这里暂时限制购买上限是10
-        s2cData.code = errorInfo.ErrorCode.ErrRequestParam
+    local code, coin = chargePurchase(player, "Accessory", player.gameData.shopSave.allUnlockedAccessories, id, amount)
+    s2cData.code = code
+    if code ~= errorInfo.Suc then
         return
     end
 
-    local accessory = skynet.server.gameConfig:GetPlayerAllCfg(player, "Accessory")[id]
-    local unitCost = accessory and math.tointeger(accessory.cost)
-    if not unitCost or unitCost < 0 then
-        s2cData.code = errorInfo.ErrorCode.NoExistCfg
-        return
-    end
-    if not player.gameData.shopSave.allUnlockedAccessories[id] then
-        s2cData.code = errorInfo.ErrorCode.ProductLocked
-        return
-    end
-
-    local resource = skynet.server.resourceSystem
-    local storage = skynet.server.storageSystem
-    local coin = resource:GetCoin(player)
-    local cost = unitCost * amount
-    if coin < cost then
-        s2cData.code = errorInfo.ErrorCode.CoinNotEnough
-        return
-    end
-
-    -- 所有校验通过后连续完成扣款和入库。
-    if cost > 0 then
-        coin = resource:ReduceCoin(player, cost)
-    end
-    local ownedAmount = storage:AddAccessory(player, id, amount)
-    s2cData.code = errorInfo.Suc
+    local ownedAmount = skynet.server.storageSystem:AddAccessory(player, id, amount)
     s2cData.data = pb.encode("S2CPurchaseAccessory", {
         accessoryId = id,
         ownedAmount = ownedAmount,
+        coin = coin
+    })
+end
+
+function ShopSystem:PurchaseFabric(player, c2sData, s2cData)
+    local request = pb.decode("C2SPurchaseFabric", c2sData.data)
+    local id = request.fabricId
+    local amount = math.tointeger(request.amount)
+    local code, coin = chargePurchase(player, "Fabric", player.gameData.shopSave.allUnlockedFabrics, id, amount)
+    s2cData.code = code
+    if code ~= errorInfo.Suc then
+        return
+    end
+
+    local storage = skynet.server.storageSystem
+    storage:AddFabric(player, id, amount)
+    s2cData.data = pb.encode("S2CPurchaseFabric", {
+        fabric = storage:GetFabricStock(player, id),
         coin = coin
     })
 end
