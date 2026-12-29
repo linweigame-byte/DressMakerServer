@@ -33,6 +33,27 @@ function StorageSystem:InitPlayer(player)
     save.isEverInit = true
 end
 
+function StorageSystem:GetAccessory(player, id)
+    return player.gameData.storageSave.allAccessories[id] or 0
+end
+
+-- 入库成功返回最新持有量，失败返回 nil。
+function StorageSystem:AddAccessory(player, id, amount)
+    if type(id) ~= "string" or id == "" then
+        return nil
+    end
+
+    local owned = self:GetAccessory(player, id)
+    amount = math.tointeger(amount)
+    if not amount or amount <= 0 then
+        return nil
+    end
+
+    local total = owned + amount
+    player.gameData.storageSave.allAccessories[id] = total
+    return total
+end
+
 function StorageSystem:GetLoginData(player)
     local save = player.gameData.storageSave
     local fabrics, accessories = {}, {}
@@ -44,9 +65,15 @@ function StorageSystem:GetLoginData(player)
         }
     end
     for id, amount in pairs(save.allAccessories) do
-        accessories[#accessories + 1] = {key = id, value = amount}
+        accessories[#accessories + 1] = {
+            key = id,
+            value = amount
+        }
     end
-    return {fabrics = fabrics, accessories = accessories}
+    return {
+        fabrics = fabrics,
+        accessories = accessories
+    }
 end
 
 skynet.server.storageSystem = StorageSystem

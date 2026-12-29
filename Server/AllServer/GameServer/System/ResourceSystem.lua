@@ -15,8 +15,24 @@ function ResourceSystem:InitPlayer(player)
     save.isEverInit = true
 end
 
+function ResourceSystem:GetCoin(player)
+    return player.gameData.resourceSave.coin
+end
+
+-- 扣款成功返回剩余金币，失败返回 nil。
+function ResourceSystem:ReduceCoin(player, amount)
+    local save = player.gameData.resourceSave
+    amount = math.tointeger(amount)
+    if not amount or amount <= 0 or amount > save.coin then
+        return nil
+    end
+
+    save.coin = save.coin - amount
+    return save.coin
+end
+
 function ResourceSystem:GetLoginData(player)
-    return {coin = player.gameData.resourceSave.coin}
+    return {coin = self:GetCoin(player)}
 end
 
 skynet.server.resourceSystem = ResourceSystem
