@@ -1,5 +1,7 @@
 local skynet = require "skynet"
 local oo = require "Class"
+local pb = require "pb"
+local errorInfo = require "ErrorInfo"
 require "TableUtility"
 local NPCSystem = oo.class()
 
@@ -16,6 +18,24 @@ end
 -- 仅在确认量体后调用，按厘米保存原始读数。
 function NPCSystem:SetMeasurements(player, npcId, measurements)
     player.gameData.npcSave.allMeasurements[npcId] = table.deeoCopy(measurements)
+end
+
+function NPCSystem:ConfirmNPCMeasurements(player, c2sData, s2cData)
+    local request = pb.decode("C2SConfirmNPCMeasurements", c2sData.data)
+    local npcId, measurements = request.npcId, request.measurements
+    local err = skynet.server.dressMakeSystem:SetQuestMeasurements(player, npcId, measurements)
+    if err then
+        s2cData.code = err
+        return
+    end
+
+    -- 本单和历史各保存一份原始读数，后续换单不会覆盖其他顾客的记录。
+    self:SetMeasurements(player, npcId, measurements)
+    s2cData.code = errorInfo.Suc
+    s2cData.data = pb.encode("S2CConfirmNPCMeasurements", {
+        npcId = npcId,
+        measurements = measurements
+    })
 end
 
 function NPCSystem:GetLoginData(player)

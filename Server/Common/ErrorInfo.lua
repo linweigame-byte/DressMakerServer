@@ -54,6 +54,8 @@ ErrorInfo.ErrorCode = {
     -- 制衣
     DesignAlreadyExist = 2201, -- 当前设计已确认
     StyleLocked = 2202, -- 款式未解锁
+    QuestMismatch = 2203, -- 当前委托不存在或顾客已变更
+    NPCNotMeasured = 2204, -- 尚未确认顾客三围
 
     -- 裁剪
     DesignNotExist = 2301,
@@ -109,6 +111,8 @@ ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.CoinNotEnough] = "金币不足"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.FabricNotEnough] = "布料不存在或剩余长度不足"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.DesignAlreadyExist] = "当前设计已确认，请先重新设计"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.StyleLocked] = "款式尚未解锁"
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.QuestMismatch] = "当前委托已变更，请重新选择顾客"
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.NPCNotMeasured] = "请先确认顾客三围"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.DesignNotExist] = "请先确认服装设计"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.DesignMismatch] = "当前设计已变更"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.PanelNotExist] = "当前设计中找不到该裁片"

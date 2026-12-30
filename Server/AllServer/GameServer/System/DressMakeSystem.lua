@@ -112,9 +112,9 @@ local function validateSelection(player, data, panels)
         return errorCode.ErrRequestParam
     end
 
-    return checkStyle(player, panels, "Collar", data.collarId, save.allUnlockedCollars)
-        or checkStyle(player, panels, "Sleeve", data.leftSleeveId, save.allUnlockedSleeves, nil, true)
-        or checkStyle(player, panels, "Sleeve", data.rightSleeveId, save.allUnlockedSleeves, nil, false)
+    return checkStyle(player, panels, "Collar", data.collarId, save.allUnlockedCollars) or
+               checkStyle(player, panels, "Sleeve", data.leftSleeveId, save.allUnlockedSleeves, nil, true) or
+               checkStyle(player, panels, "Sleeve", data.rightSleeveId, save.allUnlockedSleeves, nil, false)
 end
 
 local function setSelection(save, data)
@@ -127,15 +127,34 @@ local function setSelection(save, data)
     save.rightSleeveId = data.rightSleeveId or ""
 end
 
+-- 只有当前委托的顾客可以确认量体，设计确认后锁定本单三围。
+function DressMakeSystem:SetQuestMeasurements(player, npcId, measurements)
+    local save = player.gameData.dressMakeSave
+    if save.questId == "" or save.npcId ~= npcId then
+        return errorCode.QuestMismatch
+    end
+    if save.designId ~= "" then
+        return errorCode.DesignAlreadyExist
+    end
+    if not validMeasurements(measurements) then
+        return errorCode.ErrRequestParam
+    end
+    save.measurements = table.deeoCopy(measurements)
+end
+
 function DressMakeSystem:CreateDesign(player, data)
     if self:GetCurrentDesign(player) then
         return nil, errorCode.DesignAlreadyExist
     end
-    if not data.npcId or data.npcId == "" or not data.questId or data.questId == "" then
-        return nil, errorCode.ErrRequestParam
+    -- 顾客、委托和量体结果来自当前存档，客户端仅提交选款及调整后的人台数据。
+    local save = player.gameData.dressMakeSave
+    if save.questId == "" then
+        return nil, errorCode.QuestMismatch
     end
-    if not validMeasurements(data.measurements) or not validMeasurements(data.patternSize) or
-        not validShape(data.mannequinShape) then
+    if not next(save.measurements) then
+        return nil, errorCode.NPCNotMeasured
+    end
+    if not validMeasurements(data.patternSize) or not validShape(data.mannequinShape) then
         return nil, errorCode.ErrRequestParam
     end
 
@@ -146,10 +165,6 @@ function DressMakeSystem:CreateDesign(player, data)
         return nil, err
     end
 
-    local save = player.gameData.dressMakeSave
-    save.npcId = data.npcId
-    save.questId = data.questId
-    save.measurements = table.deeoCopy(data.measurements)
     setSelection(save, data)
     save.lastDesignId = save.lastDesignId + 1
     save.designId = tostring(save.lastDesignId)
@@ -483,7 +498,8 @@ function DressMakeSystem:CloseDressDesign(player, c2sData, s2cData)
     s2cData.code = errorInfo.Suc
     s2cData.data = pb.encode("S2CCloseDressDesign", {
         designId = request.designId,
-        removedCutoutIds = removed
+        removedCutoutIds = removed,
+        currentDress = buildDesignData(player.gameData.dressMakeSave)
     })
 end
 

@@ -44,6 +44,9 @@ enum MsgType
   CompleteCut = 104001;  //确认裁剪
   UndoCut = 104002;      //撤销裁剪
 
+  /*----------------------顾客系统----------------------*/
+  ConfirmNPCMeasurements = 105001; //确认顾客三围
+
   /*----------------------作弊系统----------------------*/
   CtChangeCoin = 999001;    //作弊器 修改金币
 }
@@ -363,9 +366,7 @@ message SewnJoinData
 //确认设计请求。裁片清单由服务端根据所选款式的 zones 生成。
 message C2SConfirmDressDesign
 {
-  string npcId = 1;                       //顾客 ID
-  string questId = 2;                     //委托配置 ID
-  MeasurementData measurements = 3;       //顾客三围（厘米）
+  reserved 1, 2, 3;   //顾客、委托和已确认三围取自服务端当前制衣存档
   string bodiceId = 4;
   string collarId = 5;
   string skirtLayer1Id = 6;
@@ -436,6 +437,7 @@ message S2CCloseDressDesign
 {
   string designId = 1;
   repeated string removedCutoutIds = 2; //仅返回本次实际清除的孔洞，编号在玩家内唯一
+  DressDesignData currentDress = 3;     //重新设计后保留的委托、三围及选款
 }
 
 //客户端从已解锁款式中选择初始搭配，服务端根据顾客分配委托。
@@ -501,4 +503,19 @@ message S2CUndoCut
   string cutoutId = 3;                  //原孔洞 ID
   repeated string removedJoinIds = 4;   //本次清除的已完成接缝
   string designId = 5;                  //本次撤销所属设计
+}
+
+/*----------------------顾客系统----------------------*/
+
+// 量体过程在客户端完成，确认时一次提交三项原始读数。
+message C2SConfirmNPCMeasurements
+{
+  string npcId = 1;                 //当前顾客 ID
+  MeasurementData measurements = 2; //胸围、腰围、臀围（厘米）
+}
+
+message S2CConfirmNPCMeasurements
+{
+  string npcId = 1;
+  MeasurementData measurements = 2; //本单及顾客历史共用的确认结果
 }

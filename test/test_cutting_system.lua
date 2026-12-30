@@ -43,8 +43,6 @@ end
 
 local player, other = newPlayer(), newPlayer()
 local data = {
-    npcId = "npc", questId = "quest",
-    measurements = {chest = 85, waist = 65, hips = 90},
     patternSize = {chest = 86, waist = 66, hips = 91},
     mannequinShape = {chest = 0, waist = 0.25, hips = 0.5},
     bodiceId = "DelilahBodice", collarId = "NoCollar", skirtLayer1Id = "FrillSkirt",
@@ -63,16 +61,25 @@ local function confirm(request, code)
     return response.data
 end
 
+-- 顾客、委托与量体结果仅从制衣存档读取。
+local function prepareQuest()
+    local save = player.gameData.dressMakeSave
+    save.npcId, save.questId = "npc", "quest"
+    assert(not dress:SetQuestMeasurements(player, "npc", {chest = 85, waist = 65, hips = 90}))
+end
+confirm(data, errors.QuestMismatch)
+prepareQuest()
+
 -- 拒绝错误参数和未解锁的款式，不能留下半份设计或消耗设计编号。
-for _, field in ipairs({"npcId", "questId", "bodiceId", "skirtLayer1Id", "measurements", "patternSize", "mannequinShape"}) do
+for _, field in ipairs({"bodiceId", "skirtLayer1Id", "patternSize", "mannequinShape"}) do
     local request = table.deeoCopy(data)
     request[field] = nil
     confirm(request, errors.ErrRequestParam)
 end
 local invalid = table.deeoCopy(data)
-invalid.measurements.chest = 0
+invalid.patternSize.chest = 0
 confirm(invalid, errors.ErrRequestParam)
-invalid.measurements.chest = 85
+invalid.patternSize.chest = 86
 invalid.mannequinShape.hips = 1.1
 confirm(invalid, errors.ErrRequestParam)
 data.skirtLayer2Id = "FrillSkirt"
@@ -294,6 +301,7 @@ dress:EndCurrentDress(player)
 submitUndo(undo, errors.DesignNotExist)
 place(placement, errors.DesignNotExist)
 sew(errors.DesignNotExist)
+prepareQuest()
 local nextDesign = assert(dress:CreateDesign(player, data))
 assert(nextDesign.designId ~= design.designId)
 assert(not addCutout(player, cut))
@@ -404,7 +412,7 @@ local save = player.gameData.dressMakeSave
 assert(save.designId == "" and tostring(save.lastDesignId) == closedId)
 assert(not next(save.patternSize) and not next(save.mannequinShape))
 assert(not next(save.panels) and not next(save.sewnJoinQuality))
-assert(save.npcId == data.npcId and save.questId == data.questId and save.measurements.chest == 85)
+assert(save.npcId == "npc" and save.questId == "quest" and save.measurements.chest == 85)
 assert(save.bodiceId == data.bodiceId and save.collarId == data.collarId)
 assert(save.skirtLayer1Id == data.skirtLayer1Id and save.skirtLayer2Id == data.skirtLayer2Id and save.skirtLayer3Id == "")
 assert(save.leftSleeveId == data.leftSleeveId and save.rightSleeveId == data.rightSleeveId)
@@ -412,8 +420,9 @@ local deleted = {}
 for _, id in ipairs(closed.removedCutoutIds) do deleted[id] = true end
 assert(deleted[cotton.id] and deleted[linen.id])
 -- 重新设计后仍能从登录数据恢复委托，旧人台、裁片和接缝已清空。
-local pending = dress:GetLoginData(player).currentDesign
-assert(pending.designId == "" and pending.npcId == data.npcId and pending.questId == data.questId)
+local pending = closed.currentDress
+assert(json:encode(pending) == json:encode(dress:GetLoginData(player).currentDesign))
+assert(pending.designId == "" and pending.npcId == "npc" and pending.questId == "quest")
 assert(pending.measurements.chest == 85 and pending.bodiceId == data.bodiceId)
 assert(not pending.patternSize and not pending.mannequinShape and not pending.panels and not pending.sewnJoins)
 assert(not dress:GetCurrentDesign(player))

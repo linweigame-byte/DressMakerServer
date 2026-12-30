@@ -8,13 +8,17 @@ for name in ("Log GameCmd RedisCache ServerManage skynet.socket PlayerCenter Pla
 end
 package.loaded.ClusterServer = require("Class").class()
 package.loaded.pb = {
-    enum = function(_, name) return name == "StartDressQuest" and 103005 or name end,
+    enum = function(_, name)
+        if name == "StartDressQuest" then return 103005 end
+        if name == "ConfirmNPCMeasurements" then return 105001 end
+        return name
+    end,
     decode = function(name, data)
-        assert(name == "C2SStartDressQuest")
+        assert(name == "C2SStartDressQuest" or name == "C2SConfirmNPCMeasurements")
         return data
     end,
     encode = function(name, data)
-        assert(name == "S2CStartDressQuest")
+        assert(name == "S2CStartDressQuest" or name == "S2CConfirmNPCMeasurements")
         return data
     end
 }
@@ -51,6 +55,24 @@ local function start(npcId, selection, expected)
     assert(not dress:GetCurrentDesign(player) and not next(save.panels))
     return current
 end
+
+local measureRoute = assert(game.GameCMD[105001])
+assert(measureRoute[1] == server.npcSystem and measureRoute[2] == server.npcSystem.ConfirmNPCMeasurements)
+local function measure(npcId, measurements, code)
+    local before = json:encode(player.gameData)
+    local response = {}
+    measureRoute[2](measureRoute[1], player, {data = {npcId = npcId, measurements = measurements}}, response)
+    assert(response.code == code, tostring(response.code))
+    if code ~= 0 then
+        assert(not response.data and before == json:encode(player.gameData))
+        return
+    end
+    assert(response.data.npcId == npcId and response.data.measurements.chest == measurements.chest)
+    assert(json:encode(save.measurements) == json:encode(measurements))
+    assert(json:encode(server.npcSystem:GetMeasurements(player, npcId)) == json:encode(measurements))
+end
+local size = {chest = 85.25, waist = 65.5, hips = 90.75}
+measure("Cha3Test", size, errors.QuestMismatch)
 
 local selection = {
     bodiceId = "DelilahBodice", collarId = "NoCollar", skirtLayer1Id = "FrillSkirt",
@@ -94,17 +116,37 @@ save.measurements.waist = 70
 assert(server.npcSystem:GetMeasurements(player, "Rose").waist == 65)
 assert(not start("Cha3Test", selection, 0).measurements and save.lastDesignId == 0)
 
--- 确认后禁止直接换单，重新设计后可接新委托，设计编号和历史孔洞保留。
+-- 确认设计必须使用已保存的三围，验证失败时不影响顾客历史。
 local request = table.deeoCopy(selection)
-request.npcId, request.questId = save.npcId, save.questId
-request.measurements = {chest = 85, waist = 65, hips = 90}
-request.patternSize = request.measurements
+request.patternSize = {chest = 86, waist = 66, hips = 91}
 request.mannequinShape = {chest = 0, waist = 0, hips = 0}
-assert(dress:CreateDesign(player, request))
+local _, err = dress:CreateDesign(player, request)
+assert(err == errors.NPCNotMeasured)
+measure("Rose", size, errors.QuestMismatch)
+measure("Cha3Test", nil, errors.ErrRequestParam)
+for _, value in ipairs({0, -1, math.huge, 0/0}) do
+    measure("Cha3Test", {chest = 85, waist = value, hips = 90}, errors.ErrRequestParam)
+end
+measure("Cha3Test", size, 0)
+assert(save.measurements ~= player.gameData.npcSave.allMeasurements.Cha3Test)
+size.chest = 86.75
+assert(save.measurements.chest == 85.25)
+measure("Cha3Test", size, 0)
+local login = dress:GetLoginData(player).currentDesign
+assert(login.measurements.chest == 86.75 and login.designId == "")
+-- 即使旧请求仍带有顾客和读数，也不能覆盖当前委托。
+request.npcId, request.questId, request.measurements = "Rose", "RoseWork", {chest = 1, waist = 1, hips = 1}
+local confirmed = assert(dress:CreateDesign(player, request))
+assert(confirmed.npcId == "Cha3Test" and confirmed.questId == "Cha3Fitting")
+assert(confirmed.measurements.chest == 86.75 and confirmed.patternSize.chest == 86)
+measure("Cha3Test", size, errors.DesignAlreadyExist)
 start("Rose", selection, errors.DesignAlreadyExist)
 assert(dress:ResetDesign(player, "1"))
+assert(save.measurements.chest == 86.75)
 player.gameData.cuttingSave.conformCutouts.cotton = {old = {id = "old"}}
 local resumed = start("Rose", selection, 0)
 assert(resumed.measurements.waist == 65 and save.lastDesignId == 1)
 assert(player.gameData.cuttingSave.conformCutouts.cotton.old)
-print("PASS StartDressQuest route, selection, quest switching, history and design lock")
+local again = start("Cha3Test", selection, 0)
+assert(again.measurements.chest == 86.75)
+print("PASS quest, measurements, history, design lock and redesign")

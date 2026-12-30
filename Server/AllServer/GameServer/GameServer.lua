@@ -26,7 +26,7 @@ local storageSystem = require "System.StorageSystem"
 local shopSystem = require "System.ShopSystem"
 local dressMakeSystem = require "System.DressMakeSystem"
 local cuttingSystem = require "System.CuttingSystem"
-require "System.NPCSystem"
+local npcSystem = require "System.NPCSystem"
 require "System.DressCollectionSystem"
 
 local GameServer = oo.class(clusterServer)
@@ -86,6 +86,7 @@ function GameServer:Init()
     self.GameCMD[pb.enum("MsgType", "StartDressQuest")] = {dressMakeSystem, dressMakeSystem.StartDressQuest}
     self.GameCMD[pb.enum("MsgType", "CompleteCut")] = {cuttingSystem, cuttingSystem.CompleteCut}
     self.GameCMD[pb.enum("MsgType", "UndoCut")] = {cuttingSystem, cuttingSystem.UndoCut}
+    self.GameCMD[pb.enum("MsgType", "ConfirmNPCMeasurements")] = {npcSystem, npcSystem.ConfirmNPCMeasurements}
 
     -- 游戏到游戏指令
     self.Game2GameCMD = {}
