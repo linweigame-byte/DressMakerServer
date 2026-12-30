@@ -1,4 +1,4 @@
--- 在服务端根目录执行 lua54 test/test_start_dress_quest.lua。用真实配置和 GameCMD 路由测试接单。
+-- 在服务端根目录执行 lua54 test/test_start_dress_quest.lua。用真实配置和 GameCMD 路由测试接单到完工。
 dofile("Server/Config/config.path")
 package.path = lua_path
 local server = {redis = {get = function() end, smembers = function() return {} end}}
@@ -10,15 +10,18 @@ package.loaded.ClusterServer = require("Class").class()
 package.loaded.pb = {
     enum = function(_, name)
         if name == "StartDressQuest" then return 103005 end
+        if name == "FinishDress" then return 103006 end
         if name == "ConfirmNPCMeasurements" then return 105001 end
         return name
     end,
     decode = function(name, data)
-        assert(name == "C2SStartDressQuest" or name == "C2SConfirmNPCMeasurements")
+        assert(name == "C2SStartDressQuest" or name == "C2SConfirmNPCMeasurements"
+            or name == "C2SCompleteCut" or name == "C2SFinishDress" or name == "C2SDiscardFabricFront")
         return data
     end,
     encode = function(name, data)
-        assert(name == "S2CStartDressQuest" or name == "S2CConfirmNPCMeasurements")
+        assert(name == "S2CStartDressQuest" or name == "S2CConfirmNPCMeasurements"
+            or name == "S2CCompleteCut" or name == "S2CFinishDress" or name == "S2CDiscardFabricFront")
         return data
     end
 }
@@ -149,4 +152,90 @@ assert(resumed.measurements.waist == 65 and save.lastDesignId == 1)
 assert(player.gameData.cuttingSave.conformCutouts.cotton.old)
 local again = start("Cha3Test", selection, 0)
 assert(again.measurements.chest == 86.75)
-print("PASS quest, measurements, history, design lock and redesign")
+
+local finishRoute = assert(game.GameCMD[103006])
+assert(finishRoute[1] == dress and finishRoute[2] == dress.FinishDress)
+local function finish(id, name, expected)
+    local before = json:encode(player.gameData)
+    local response = {}
+    finishRoute[2](finishRoute[1], player, {data = {designId = id, name = name}}, response)
+    assert(response.code == expected, tostring(response.code))
+    if expected ~= 0 then
+        assert(not response.data and json:encode(player.gameData) == before)
+        return
+    end
+    assert(response.data.designId == id)
+    return response.data
+end
+
+-- 已重新设计的旧编号、空纸样、未裁剪和未上台均不能入册。
+finish("1", "", errors.DesignNotExist)
+local id = dress:CreateDesign(player, request).designId
+finish("1", "", errors.DesignMismatch)
+local panels = save.panels
+save.panels = {}
+finish(id, "", errors.PanelNotExist)
+save.panels = panels
+finish(id, "", errors.PanelNotCut)
+
+local function cutAll()
+    local batch = {designId = save.designId, fabricId = "linen", cuts = {}}
+    for panelId in pairs(save.panels) do
+        local x = #batch.cuts + 1
+        batch.cuts[x] = {panelId = panelId, x = x, y = 0.25, angle = 30, maxX = x + 0.5}
+    end
+    local response = {}
+    server.cuttingSystem:CompleteCut(player, {data = batch}, response)
+    assert(response.code == 0)
+    for _, panel in pairs(save.panels) do
+        assert(dress:SetPanelPlacement(panel, true))
+    end
+end
+server.storageSystem:AddFabric(player, "linen", 50)
+cutAll()
+local panelId, panel = next(panels)
+dress:SetPanelPlacement(panel, false)
+finish(id, "", errors.PanelNotPlaced)
+dress:SetPanelPlacement(panel, true)
+panel.fabricId = ""
+finish(id, "", errors.PanelNotCut)
+panel.fabricId = "linen"
+
+-- 完工不撤销任何孔洞；回包只带成衣摘要，图册另存独立外观。
+local cuttingBefore = json:encode(player.gameData.cuttingSave)
+local storageBefore = json:encode(player.gameData.storageSave)
+local result = finish(id, "  春日礼服  ", 0)
+local album = server.dressCollectionSystem
+local stored = album:GetDressByDesignId(player, id)
+assert(result.totalCount == 1 and result.nextDressId == 2)
+assert(result.dress.dressId == 1 and result.dress.name == "春日礼服" and result.dress.createdAt > 0)
+assert(not result.dress.panels and stored.panels[panelId].cutX == panel.cutX)
+assert(stored.panels[panelId] ~= panel and stored.panels[panelId].fabricId == "linen")
+assert(not dress:GetLoginData(player).currentDesign and save.npcId == "" and not next(save.panels))
+assert(tostring(save.lastDesignId) == id and save.allUnlockedBodices[selection.bodiceId])
+assert(json:encode(player.gameData.cuttingSave) == cuttingBefore)
+assert(json:encode(player.gameData.storageSave) == storageBefore)
+assert(json:encode(finish(id, "重试", 0)) == json:encode(result))
+
+-- 读档并开始下一件后重发旧请求，不能覆盖名称、重复入册或清掉新设计。
+player.gameData = json:decode(json:encode(player.gameData))
+save = player.gameData.dressMakeSave
+assert(album:GetLoginData(player).lastFinishedDesignId == id)
+assert(start("Cha3Test", selection, 0).measurements.chest == 86.75)
+local nextId = dress:CreateDesign(player, request).designId
+local beforeRetry = json:encode(player.gameData)
+assert(json:encode(finish(id, "重试", 0)) == json:encode(result))
+assert(json:encode(player.gameData) == beforeRetry and nextId ~= id)
+cutAll()
+-- 第二件完工前耗尽原布卷，仍可用已裁衣片的布料和坐标还原外观。
+local discarded = {}
+server.storageSystem:DiscardFabricFront(player, {data = {fabricId = "linen", length = 50}}, discarded)
+assert(discarded.code == 0 and not server.storageSystem:GetFabric(player, "linen"))
+local second = finish(nextId, "  ", 0)
+assert(album:GetDress(player, 2).panels[panelId].fabricId == "linen")
+assert(second.dress.dressId == 2 and second.dress.name == "第 2 件作品")
+assert(second.totalCount == 2 and second.nextDressId == 3)
+local replay = finish(id, "", 0)
+assert(replay.dress.dressId == 1 and replay.totalCount == 2 and replay.nextDressId == 3)
+assert(album:GetLoginData(player).lastFinishedDesignId == nextId)
+print("PASS quest, measurements, redesign, finish validation, collection and retries")

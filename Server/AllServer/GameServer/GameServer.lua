@@ -84,6 +84,7 @@ function GameServer:Init()
     self.GameCMD[pb.enum("MsgType", "CompleteSewing")] = {dressMakeSystem, dressMakeSystem.CompleteSewing}
     self.GameCMD[pb.enum("MsgType", "CloseDressDesign")] = {dressMakeSystem, dressMakeSystem.CloseDressDesign}
     self.GameCMD[pb.enum("MsgType", "StartDressQuest")] = {dressMakeSystem, dressMakeSystem.StartDressQuest}
+    self.GameCMD[pb.enum("MsgType", "FinishDress")] = {dressMakeSystem, dressMakeSystem.FinishDress}
     self.GameCMD[pb.enum("MsgType", "CompleteCut")] = {cuttingSystem, cuttingSystem.CompleteCut}
     self.GameCMD[pb.enum("MsgType", "UndoCut")] = {cuttingSystem, cuttingSystem.UndoCut}
     self.GameCMD[pb.enum("MsgType", "ConfirmNPCMeasurements")] = {npcSystem, npcSystem.ConfirmNPCMeasurements}

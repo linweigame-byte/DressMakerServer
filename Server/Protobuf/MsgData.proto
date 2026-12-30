@@ -39,6 +39,7 @@ enum MsgType
   CompleteSewing = 103003;      //完成一条接缝
   CloseDressDesign = 103004;    //结束当前设计
   StartDressQuest = 103005;     //接取制衣委托
+  FinishDress = 103006;         //完成制衣并入册
 
   /*----------------------裁剪系统----------------------*/
   CompleteCut = 104001;  //确认裁剪
@@ -305,6 +306,14 @@ message DressSelectionData
   string rightSleeveId = 7;
 }
 
+//完工回包和图册列表共用的成衣摘要，外观详情按需获取。
+message DressSummaryData
+{
+  int32 dressId = 1;    //成衣编号
+  string name = 2;      //最终作品名称
+  int64 createdAt = 3;  //入册时间戳（秒）
+}
+
 //当前委托及制作进度。确认设计后才下发纸样尺寸、人台形状、裁片和接缝。
 message DressDesignData
 {
@@ -451,6 +460,21 @@ message C2SStartDressQuest
 message S2CStartDressQuest
 {
   DressDesignData currentDress = 1; //当前委托、选款及可沿用的顾客三围
+}
+
+//客户端确认缝制完成后提交，成衣外观由服务端根据当前制作进度生成。
+message C2SFinishDress
+{
+  string designId = 1;  //本次设计编号，用于识别重复完工请求
+  string name = 2;      //作品名称，留空时使用默认名称
+}
+
+message S2CFinishDress
+{
+  string designId = 1;        //已完工的设计编号
+  DressSummaryData dress = 2; //已入册的成衣
+  int32 totalCount = 3;       //图册中的成衣总数
+  int32 nextDressId = 4;      //下一件成衣编号
 }
 
 /*----------------------裁剪系统----------------------*/

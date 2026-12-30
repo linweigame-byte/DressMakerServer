@@ -503,5 +503,53 @@ function DressMakeSystem:CloseDressDesign(player, c2sData, s2cData)
     })
 end
 
+-- 接缝完成情况由客户端判断。衣片已裁下后，即使原布卷耗尽也能入册。
+local function validateFinishPanels(panels)
+    if not next(panels) then
+        return errorCode.PanelNotExist
+    end
+    for _, panel in pairs(panels) do
+        if not panel.hasBeenCut or not panel.fabricId or panel.fabricId == "" then
+            return errorCode.PanelNotCut
+        end
+        if not panel.placedOnMannequin then
+            return errorCode.PanelNotPlaced
+        end
+    end
+end
+
+function DressMakeSystem:FinishDress(player, c2sData, s2cData)
+    local request = pb.decode("C2SFinishDress", c2sData.data)
+    local collection = skynet.server.dressCollectionSystem
+
+    -- 只校验本次制作的衣片。上一次完工的重试请求与当前衣片状态无关。
+    local design = self:GetCurrentDesign(player)
+    if design and design.designId == request.designId then
+        local err = validateFinishPanels(design.panels)
+        if err then
+            s2cData.code = err
+            return
+        end
+    end
+
+    -- AddDress 按设计编号优先查找已入册作品，只在首次入册时结束制作并保留永久孔洞。
+    local dress, added = collection:AddDress(player, request.designId, request.name)
+    if not dress then
+        s2cData.code = design and errorCode.DesignMismatch or errorCode.DesignNotExist
+        return
+    end
+    if added then
+        self:EndCurrentDress(player)
+    end
+
+    s2cData.code = errorInfo.Suc
+    s2cData.data = pb.encode("S2CFinishDress", {
+        designId = dress.designId,
+        dress = {dressId = dress.dressId, name = dress.name, createdAt = dress.createdAt},
+        totalCount = collection:GetDressCount(player),
+        nextDressId = collection:GetNextDressId(player)
+    })
+end
+
 skynet.server.dressMakeSystem = DressMakeSystem
 return DressMakeSystem
