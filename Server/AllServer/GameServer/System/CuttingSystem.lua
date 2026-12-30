@@ -6,11 +6,6 @@ local errorCode = errorInfo.ErrorCode
 require "TableUtility"
 local CuttingSystem = oo.class()
 
-function CuttingSystem:GetCutout(player, fabricId, cutoutId)
-    local holes = player.gameData.cuttingSave.conformCutouts[fabricId]
-    return holes and holes[cutoutId]
-end
-
 local function finite(value)
     return value and value > -math.huge and value < math.huge
 end
@@ -69,19 +64,6 @@ local function addCutout(save, design, panel, fabricId, cut)
     save.lastCutoutId = nextId
     skynet.server.dressMakeSystem:SetPanelCut(panel, cutout)
     return cutout
-end
-
-function CuttingSystem:AddCutout(player, cut)
-    local design = skynet.server.dressMakeSystem:GetCurrentDesign(player)
-    local request = {
-        designId = cut.designId,
-        fabricId = cut.fabricId,
-        cuts = {cut}
-    }
-    if validateCuts(player, design, request) then
-        return nil
-    end
-    return addCutout(player.gameData.cuttingSave, design, design.panels[cut.panelId], cut.fabricId, cut)
 end
 
 function CuttingSystem:CompleteCut(player, c2sData, s2cData)

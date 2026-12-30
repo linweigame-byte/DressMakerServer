@@ -85,9 +85,16 @@ local design = {
     sewnJoinQuality = {seam = 0, other = 88.5}
 }
 data.dressMakeSave.currentDesign = design
-local hole = assert(cuttingSystem:AddCutout(player, {
-    designId = "12", panelId = "p1", fabricId = "CottonDarkGrey", x = 1.25, y = -0.25, angle = 45, maxX = 1.55
-}))
+-- 复用批量裁剪业务逻辑，只在夹具中省去 protobuf 编解码。
+local pb = require "pb"
+pb.decode = function(_, data) return data end
+pb.encode = function(_, data) return data end
+local response = {}
+cuttingSystem:CompleteCut(player, {data = {
+    designId = "12", fabricId = "CottonDarkGrey",
+    cuts = {{panelId = "p1", x = 1.25, y = -0.25, angle = 45, maxX = 1.55}}
+}}, response)
+local hole = response.data.results[1].cutout
 dressSystem:SetPanelPlacement(design.panels.p1, true)
 local snapshot = json:encode(data)
 local current = center:GetLoginInfo(7).playerData

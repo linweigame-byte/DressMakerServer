@@ -123,11 +123,25 @@ local function place(request, expected)
 end
 local placement = {designId = design.designId, panelId = cut.panelId, cutoutId = "old", placedOnMannequin = true}
 place(placement, errors.PanelNotCut)
-local first = assert(cutting:AddCutout(player, cut))
+-- 测试通过正式批量裁剪入口生成单片数据，查询只访问本用例的玩家存档。
+local function addCutout(target, piece)
+    local response = {}
+    cutting:CompleteCut(target, {data = {
+        designId = piece.designId, fabricId = piece.fabricId, cuts = {piece}
+    }}, response)
+    return response.data and response.data.results[1].cutout
+end
+
+local function getCutout(target, fabric, id)
+    local holes = target.gameData.cuttingSave.conformCutouts[fabric]
+    return holes and holes[id]
+end
+
+local first = assert(addCutout(player, cut))
 assert(first.componentType == "Bodice" and first.panelId == cut.panelId)
 assert(panel.hasBeenCut and panel.cutX == cut.x and panel.cutoutId == first.id)
 assert(first.patternSize ~= design.patternSize and first.mannequinShape ~= design.mannequinShape)
-assert(not cutting:AddCutout(player, cut) and not cutting:GetCutout(other, fabricId, first.id))
+assert(not addCutout(player, cut) and not getCutout(other, fabricId, first.id))
 place({designId = "old"}, errors.DesignMismatch)
 place({designId = design.designId, panelId = "missing"}, errors.PanelNotExist)
 place(placement, errors.CutoutMismatch)
@@ -194,7 +208,7 @@ place(placement, 0)
 assert(not panel.placedOnMannequin and panel.cutX == cut.x and design.sewnJoinQuality.a == 0)
 sewing.joinId = "c"
 sew(errors.PanelNotPlaced)
-assert(cutting:GetCutout(player, fabricId, first.id) == first)
+assert(getCutout(player, fabricId, first.id) == first)
 submitUndo({designId = "old", panelId = cut.panelId}, errors.DesignMismatch)
 submitUndo({designId = design.designId, panelId = "missing"}, errors.PanelNotExist)
 undo.relatedJoinIds = {"a", "a", "absent"}
@@ -209,7 +223,7 @@ assert(not player.gameData.cuttingSave.conformCutouts[fabricId])
 assert(roll.length == 2.5 and roll.startOffset == 0.5)
 
 -- 重裁后旧撤销失效。整卷用尽、同款重购后仍能撤销旧衣片，不能删掉新卷孔洞。
-local second = assert(cutting:AddCutout(player, cut))
+local second = assert(addCutout(player, cut))
 assert(second.id ~= first.id)
 sew(errors.CutoutMismatch)
 place(placement, errors.CutoutMismatch)
@@ -231,7 +245,7 @@ local function discard(length, expected)
     return response.data and response.data.fabric, response.data and response.data.removedCutoutIds
 end
 
-local otherCut = assert(cutting:AddCutout(player, {
+local otherCut = assert(addCutout(player, {
     designId = design.designId, panelId = "DelilahBodice_V0_P4", fabricId = "LinenCoolGrey",
     x = 0.4, y = 0, angle = 0, maxX = 0.6
 }))
@@ -243,7 +257,7 @@ assert(partial.length == 2 and partial.startOffset == 1)
 local extended = buy(2)
 assert(extended.length == 4 and extended.startOffset == 1)
 assert(storage:GetFabric(player, fabricId) == roll)
-assert(cutting:GetCutout(player, fabricId, second.id) == second and second.x == 1.25)
+assert(getCutout(player, fabricId, second.id) == second and second.x == 1.25)
 assert(json:encode(panel) == originalPanel and #cutting:GetLoginData(player).cutouts == 2)
 
 -- 尾差小于 0.1 毫米时也要走整卷清理，不能影响另一种布料或已裁片。
@@ -251,10 +265,10 @@ local empty = discard(4 - 0.00005, 0)
 assert(empty.fabricId == fabricId and empty.length == 0 and empty.startOffset == 0)
 assert(not storage:GetFabric(player, fabricId) and not player.gameData.cuttingSave.conformCutouts[fabricId])
 assert(json:encode(panel) == originalPanel and panel.hasBeenCut)
-assert(cutting:GetCutout(player, "LinenCoolGrey", otherCut.id) == otherCut)
+assert(getCutout(player, "LinenCoolGrey", otherCut.id) == otherCut)
 assert(#cutting:GetLoginData(player).cutouts == 1)
 cut.panelId = "DelilahBodice_V0_P1"
-assert(not cutting:AddCutout(player, cut))
+assert(not addCutout(player, cut))
 -- 孔洞已经清除，旧卷裁下的衣片仍可以放置和取回。
 placement.cutoutId = second.id
 placement.placedOnMannequin = true
@@ -263,12 +277,12 @@ placement.placedOnMannequin = false
 place(placement, 0)
 local rebought = buy(3)
 assert(rebought.length == 3 and rebought.startOffset == 0 and storage:GetFabric(player, fabricId) ~= roll)
-assert(not cutting:GetCutout(player, fabricId, second.id))
-local third = assert(cutting:AddCutout(player, cut))
+assert(not getCutout(player, fabricId, second.id))
+local third = assert(addCutout(player, cut))
 local oldRollUndo = submitUndo(undo, 0)
 assert(oldRollUndo.panel == panel and oldRollUndo.cutoutId == second.id)
 assert(#oldRollUndo.removedJoinIds == 0 and storage:GetFabric(player, fabricId).length == 3)
-assert(cutting:GetCutout(player, fabricId, third.id) == third)
+assert(getCutout(player, fabricId, third.id) == third)
 
 -- 冷读后模拟上一件衣服完工，保留其孔洞和编号。
 player.gameData = json:decode(json:encode(player.gameData))
@@ -280,10 +294,10 @@ place(placement, errors.DesignNotExist)
 sew(errors.DesignNotExist)
 local nextDesign = assert(dress:CreateDesign(player, data))
 assert(nextDesign.designId ~= design.designId and not dress:ClearDesign(player, design.designId))
-assert(not cutting:AddCutout(player, cut))
+assert(not addCutout(player, cut))
 cut.designId = nextDesign.designId
-local fourth = assert(cutting:AddCutout(player, cut))
-assert(fourth.id ~= third.id and cutting:GetCutout(player, fabricId, third.id).patternSize.chest == 86)
+local fourth = assert(addCutout(player, cut))
+assert(fourth.id ~= third.id and getCutout(player, fabricId, third.id).patternSize.chest == 86)
 assert(not dress:GetCurrentDesign(other))
 -- 一批中后面的纸样校验失败时，前面的裁片和孔洞也不能落档。
 local batch = {designId = nextDesign.designId, fabricId = fabricId, cuts = {}}
@@ -328,7 +342,7 @@ assert(reply.designId == nextDesign.designId and #reply.results == 2)
 for i, result in ipairs(reply.results) do
     assert(result.panel.hasBeenCut and result.panel.panelId == batch.cuts[i].panelId)
     assert(result.panel.cutoutId == result.cutout.id and result.cutout.x == batch.cuts[i].x)
-    assert(cutting:GetCutout(player, fabricId, result.cutout.id) == result.cutout)
+    assert(getCutout(player, fabricId, result.cutout.id) == result.cutout)
 end
 assert(reply.results[1].cutout.id ~= reply.results[2].cutout.id)
 assert(json:encode(player.gameData.storageSave) == beforeStock)
@@ -340,14 +354,14 @@ local active = dress:GetCurrentDesign(player)
 local panelA = dress:GetPanel(active, a.panelId)
 local beforePanel = json:encode(panelA)
 local _, none = discard(0.625, 0)
-assert(#none == 0 and cutting:GetCutout(player, fabricId, holeA.id).maxX == 0.75)
+assert(#none == 0 and getCutout(player, fabricId, holeA.id).maxX == 0.75)
 local stockAfter, removed = discard(0.125, 0)
 assert(stockAfter.startOffset == 0.75 and #removed == 1 and removed[1] == holeA.id)
-assert(not cutting:GetCutout(player, fabricId, holeA.id) and cutting:GetCutout(player, fabricId, holeB.id))
+assert(not getCutout(player, fabricId, holeA.id) and getCutout(player, fabricId, holeB.id))
 assert(json:encode(panelA) == beforePanel)
-assert(cutting:GetCutout(player, "LinenCoolGrey", otherCut.id))
+assert(getCutout(player, "LinenCoolGrey", otherCut.id))
 buy(1)
-assert(not cutting:GetCutout(player, fabricId, holeA.id))
+assert(not getCutout(player, fabricId, holeA.id))
 submitUndo({designId = active.designId, panelId = a.panelId, cutoutId = holeA.id}, 0)
 assert(not panelA.hasBeenCut and storage:GetFabric(player, fabricId).startOffset == 0.75)
 
@@ -356,7 +370,7 @@ local _, ids = discard(1, 0)
 assert(#ids == 3 and not player.gameData.cuttingSave.conformCutouts[fabricId])
 assert(dress:GetPanel(active, b.panelId).hasBeenCut)
 assert(#cutting:GetLoginData(player).cutouts == 1)
-assert(not cutting:GetCutout(player, fabricId, holeB.id))
+assert(not getCutout(player, fabricId, holeB.id))
 
 -- 本次设计跨两种布料，包含已上台、已缝制和孔洞已随布头丢弃的衣片。
 local function redesign(id, reason, code)
@@ -369,7 +383,7 @@ local function redesign(id, reason, code)
     end
     return response.data
 end
-local linen = assert(cutting:AddCutout(player, {
+local linen = assert(addCutout(player, {
     designId = active.designId, panelId = otherCut.panelId, fabricId = otherCut.fabricId,
     x = 0.8, y = 0, angle = 0, maxX = 1
 }))
