@@ -27,7 +27,6 @@ function DressMakeSystem:InitPlayer(player)
     updateUnlockedStyles(config:GetPlayerAllCfg(player, "CollarDefinition"), save.allUnlockedCollars)
     updateUnlockedStyles(config:GetPlayerAllCfg(player, "SkirtDefinition"), save.allUnlockedSkirts)
     updateUnlockedStyles(config:GetPlayerAllCfg(player, "SleeveDefinition"), save.allUnlockedSleeves)
-    save.isEverInit = true
 end
 
 function DressMakeSystem:GetCurrentDesign(player)

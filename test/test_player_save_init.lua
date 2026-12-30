@@ -59,7 +59,7 @@ local function checkUnlocks(unlocked, definitions, expected)
 end
 
 local function checkNew(data)
-    for _, name in ipairs({"resourceSave", "storageSave", "shopSave", "dressMakeSave"}) do
+    for _, name in ipairs({"resourceSave", "storageSave", "shopSave"}) do
         assert(data[name].isEverInit, name)
     end
     assert(not next(data.npcSave.allMeasurements))
@@ -73,6 +73,7 @@ local function checkNew(data)
     end
     assert(count(accessories) == 2 and accessories["Button Round A White"] == 5 and accessories["Button Round A Black"] == 5)
     local shop, dress = data.shopSave, data.dressMakeSave
+    assert(dress.isEverInit == nil)
     assert(dress.currentDesign == nil and dress.designId == "" and dress.lastDesignId == 0)
     assert(dress.npcId == "" and dress.questId == "" and not next(dress.measurements))
     assert(not next(dress.patternSize) and not next(dress.mannequinShape))
@@ -111,7 +112,8 @@ local response = {}
 accounts:UserCreateToDB(request, response)
 assert(response.code == 0)
 assert(inserted.resourceSave.coin == 0 and not inserted.resourceSave.isEverInit)
-assert(not inserted.storageSave.isEverInit and not inserted.shopSave.isEverInit and not inserted.dressMakeSave.isEverInit)
+assert(not inserted.storageSave.isEverInit and not inserted.shopSave.isEverInit)
+assert(inserted.dressMakeSave.isEverInit == nil)
 local record = response.data.playerData
 local info, data = record.basicInfo, record.gameData
 local first = player.new(info.userID, record)
