@@ -31,9 +31,9 @@ function DressMakeSystem:InitPlayer(player)
 end
 
 function DressMakeSystem:GetCurrentDesign(player)
-    local design = player.gameData.dressMakeSave.currentDesign
-    if design.designId then
-        return design
+    local save = player.gameData.dressMakeSave
+    if save.designId ~= "" then
+        return save
     end
 end
 
@@ -133,31 +133,37 @@ function DressMakeSystem:CreateDesign(player, data)
         return nil, err
     end
 
-    local nextId = save.lastDesignId + 1
-    local design = {
-        designId = tostring(nextId),
-        npcId = data.npcId,
-        questId = data.questId,
-        measurements = table.deeoCopy(data.measurements),
-        patternSize = table.deeoCopy(data.patternSize),
-        mannequinShape = table.deeoCopy(data.mannequinShape),
-        bodiceId = data.bodiceId,
-        collarId = data.collarId,
-        skirtLayer1Id = data.skirtLayer1Id,
-        skirtLayer2Id = data.skirtLayer2Id,
-        skirtLayer3Id = data.skirtLayer3Id,
-        leftSleeveId = data.leftSleeveId,
-        rightSleeveId = data.rightSleeveId,
-        panels = panels,
-        sewnJoinQuality = {}
-    }
-    save.lastDesignId = nextId
-    save.currentDesign = design
-    return design
+    save.npcId = data.npcId
+    save.questId = data.questId
+    save.measurements = table.deeoCopy(data.measurements)
+    save.bodiceId = data.bodiceId
+    save.collarId = data.collarId or ""
+    save.skirtLayer1Id = data.skirtLayer1Id or ""
+    save.skirtLayer2Id = data.skirtLayer2Id or ""
+    save.skirtLayer3Id = data.skirtLayer3Id or ""
+    save.leftSleeveId = data.leftSleeveId or ""
+    save.rightSleeveId = data.rightSleeveId or ""
+
+    save.lastDesignId = save.lastDesignId + 1
+    save.designId = tostring(save.lastDesignId)
+    save.patternSize = table.deeoCopy(data.patternSize)
+    save.mannequinShape = table.deeoCopy(data.mannequinShape)
+    save.panels = panels
+    save.sewnJoinQuality = {}
+    return save
 end
 
--- 返回被清除的设计，供调用方按结束原因处理这件衣服的裁片。
-function DressMakeSystem:ClearDesign(player, designId)
+-- 重新设计和完工都要清空人台、裁片及接缝，保留已分配的设计编号计数。
+local function clearDesign(save)
+    save.designId = ""
+    save.patternSize = {}
+    save.mannequinShape = {}
+    save.panels = {}
+    save.sewnJoinQuality = {}
+end
+
+-- 重新设计沿用当前委托、顾客三围和已选款式。
+function DressMakeSystem:ResetDesign(player, designId)
     local design = self:GetCurrentDesign(player)
     if not design then
         return nil, errorCode.DesignNotExist
@@ -165,8 +171,27 @@ function DressMakeSystem:ClearDesign(player, designId)
     if design.designId ~= designId then
         return nil, errorCode.DesignMismatch
     end
-    player.gameData.dressMakeSave.currentDesign = {}
-    return design
+
+    -- 先按裁片上的孔洞 ID 撤销本次裁剪，再清空纸样。已丢弃的布长不回退。
+    local removed = skynet.server.cuttingSystem:RemoveDesignCutouts(player, design)
+    clearDesign(design)
+    return removed
+end
+
+-- 成衣入册后结束本次委托，保留布料上的永久孔洞和已解锁款式。
+function DressMakeSystem:EndCurrentDress(player)
+    local save = player.gameData.dressMakeSave
+    clearDesign(save)
+    save.npcId = ""
+    save.questId = ""
+    save.measurements = {}
+    save.bodiceId = ""
+    save.collarId = ""
+    save.skirtLayer1Id = ""
+    save.skirtLayer2Id = ""
+    save.skirtLayer3Id = ""
+    save.leftSleeveId = ""
+    save.rightSleeveId = ""
 end
 
 function DressMakeSystem:GetPanel(design, panelId)
@@ -363,7 +388,10 @@ function DressMakeSystem:CompleteSewing(player, c2sData, s2cData)
     s2cData.code = errorInfo.Suc
     s2cData.data = pb.encode("S2CCompleteSewing", {
         designId = design.designId,
-        sewnJoin = {joinId = joinId, quality = design.sewnJoinQuality[joinId]}
+        sewnJoin = {
+            joinId = joinId,
+            quality = design.sewnJoinQuality[joinId]
+        }
     })
 end
 
@@ -374,17 +402,15 @@ function DressMakeSystem:CloseDressDesign(player, c2sData, s2cData)
         return
     end
 
-    local design, err = self:ClearDesign(player, request.designId)
-    if not design then
+    local removed, err = self:ResetDesign(player, request.designId)
+    if not removed then
         s2cData.code = err
         return
     end
 
-    -- 整件撤销只释放剩余布面上的孔洞，不回退已丢弃的布长和起点。
-    local removed = skynet.server.cuttingSystem:RemoveDesignCutouts(player, design)
     s2cData.code = errorInfo.Suc
     s2cData.data = pb.encode("S2CCloseDressDesign", {
-        designId = design.designId,
+        designId = request.designId,
         removedCutoutIds = removed
     })
 end

@@ -5,11 +5,24 @@ local DressMakeSave = {
     {"allUnlockedSkirts", {}, "已解锁裙摆：[裙摆 ID] = true"},
     {"allUnlockedSleeves", {}, "已解锁袖子：[袖子 ID] = true"},
 
+    -- 重新设计时保留当前顾客、委托、量体结果和款式选择。
+    {"npcId", "", "当前顾客 ID"},
+    {"questId", "", "当前委托 ID"},
+    {"measurements", {}, "顾客三围（厘米）"},
+    {"bodiceId", "", "衣身 ID"},
+    {"collarId", "", "领口 ID"},
+    {"skirtLayer1Id", "", "第一层裙摆 ID"},
+    {"skirtLayer2Id", "", "第二层裙摆 ID"},
+    {"skirtLayer3Id", "", "第三层裙摆 ID"},
+    {"leftSleeveId", "", "左袖 ID"},
+    {"rightSleeveId", "", "右袖 ID"},
+
     {"lastDesignId", 0, "玩家最近分配的设计编号，清空当前设计时保留"},
-    -- 确认设计后记录 designId、npcId、questId、顾客三围、款式、纸样尺寸和人台形状。
-    -- 裁片 ID 全局唯一，panels[panelId] 保存部件类型、裁片状态、布料、裁剪坐标和 cutoutId。
-    -- sewnJoinQuality[接缝 ID] 保存完成质量，0 分也表示已缝。
-    {"currentDesign", {}, "当前制作进度，未确认设计时为空表"},
+    {"designId", "", "当前设计编号，空字符串表示尚未确认设计"},
+    {"patternSize", {}, "确认设计时的制版尺寸（厘米）"},
+    {"mannequinShape", {}, "人台变形参数，范围 0 到 1"},
+    {"panels", {}, "裁片状态：[全局唯一的裁片 ID] = 裁片数据"},
+    {"sewnJoinQuality", {}, "已缝接缝：[接缝 ID] = 质量，0 分也表示已缝"},
 }
 
 return DressMakeSave

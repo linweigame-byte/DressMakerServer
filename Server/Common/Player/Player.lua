@@ -39,6 +39,8 @@ function Player:InitNoData()
     skynet.server.storageSystem:InitPlayer(self)
     skynet.server.shopSystem:InitPlayer(self)
     skynet.server.dressMakeSystem:InitPlayer(self)
+    skynet.server.npcSystem:InitPlayer(self)
+    skynet.server.dressCollectionSystem:InitPlayer(self)
 end
 
 --初始化没有的Redis数据

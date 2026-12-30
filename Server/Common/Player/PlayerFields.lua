@@ -7,6 +7,8 @@ local StorageSave = require "Save.StorageSave"
 local ShopSave = require "Save.ShopSave"
 local DressMakeSave = require "Save.DressMakeSave"
 local CuttingSave = require "Save.CuttingSave"
+local NPCSave = require "Save.NPCSave"
+local DressCollectionSave = require "Save.DressCollectionSave"
 local PlayerFields = oo.class(dbData)
 
 --[[下面一条数据代表一个字段
@@ -56,6 +58,7 @@ PlayerFields.InitGameData = { -- 已下为与服务器前后端相关的数据
     ]] -- 游戏存档
 {"resourceSave", ResourceSave, "资源存档"}, {"storageSave", StorageSave, "仓库存档"},
 {"shopSave", ShopSave, "商店存档"}, {"dressMakeSave", DressMakeSave, "制衣存档"},
-{"cuttingSave", CuttingSave, "裁剪存档"}}
+{"cuttingSave", CuttingSave, "裁剪存档"}, {"npcSave", NPCSave, "顾客量体存档"},
+{"dressCollectionSave", DressCollectionSave, "成衣图册存档"}}
 
 return PlayerFields

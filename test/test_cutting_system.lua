@@ -91,6 +91,7 @@ dress:InitPlayer(player)
 data.mannequinShape = {chest = 0, waist = 0, hips = 0}
 local result = confirm(data, 0).design
 local design = assert(dress:GetCurrentDesign(player))
+assert(design == player.gameData.dressMakeSave and design.currentDesign == nil)
 assert(result.designId == "1" and result.designId == design.designId)
 assert(result.measurements.chest == 85 and result.patternSize.chest == 86 and result.mannequinShape.hips == 0)
 assert(#result.panels == 67 and #result.sewnJoins == 0)
@@ -287,13 +288,14 @@ assert(getCutout(player, fabricId, third.id) == third)
 -- 冷读后模拟上一件衣服完工，保留其孔洞和编号。
 player.gameData = json:decode(json:encode(player.gameData))
 dress:InitPlayer(player)
-assert(dress:GetPanel(dress:GetCurrentDesign(player), cut.panelId).cutoutId == third.id)
-assert(dress:ClearDesign(player, design.designId))
+local loadedDesign = assert(dress:GetCurrentDesign(player))
+assert(dress:GetPanel(loadedDesign, cut.panelId).cutoutId == third.id)
+dress:EndCurrentDress(player)
 submitUndo(undo, errors.DesignNotExist)
 place(placement, errors.DesignNotExist)
 sew(errors.DesignNotExist)
 local nextDesign = assert(dress:CreateDesign(player, data))
-assert(nextDesign.designId ~= design.designId and not dress:ClearDesign(player, design.designId))
+assert(nextDesign.designId ~= design.designId)
 assert(not addCutout(player, cut))
 cut.designId = nextDesign.designId
 local fourth = assert(addCutout(player, cut))
@@ -395,8 +397,17 @@ active.sewnJoinQuality.test = 80
 local stock = json:encode(player.gameData.storageSave)
 redesign(active.designId, "CloseDressDesignReasonNone", errors.ErrRequestParam)
 redesign(design.designId, "Redesign", errors.DesignMismatch)
-local closed = redesign(active.designId, "Redesign", 0)
-assert(closed.designId == active.designId and #closed.removedCutoutIds == 2)
+local closedId = active.designId
+local closed = redesign(closedId, "Redesign", 0)
+assert(closed.designId == closedId and #closed.removedCutoutIds == 2)
+local save = player.gameData.dressMakeSave
+assert(save.designId == "" and tostring(save.lastDesignId) == closedId)
+assert(not next(save.patternSize) and not next(save.mannequinShape))
+assert(not next(save.panels) and not next(save.sewnJoinQuality))
+assert(save.npcId == data.npcId and save.questId == data.questId and save.measurements.chest == 85)
+assert(save.bodiceId == data.bodiceId and save.collarId == data.collarId)
+assert(save.skirtLayer1Id == data.skirtLayer1Id and save.skirtLayer2Id == data.skirtLayer2Id and save.skirtLayer3Id == "")
+assert(save.leftSleeveId == data.leftSleeveId and save.rightSleeveId == data.rightSleeveId)
 local deleted = {}
 for _, id in ipairs(closed.removedCutoutIds) do deleted[id] = true end
 assert(deleted[cotton.id] and deleted[linen.id])
@@ -405,8 +416,8 @@ local history = cutting:GetLoginData(player).cutouts
 assert(#history == 1 and history[1].id == otherCut.id)
 assert(not player.gameData.cuttingSave.conformCutouts[fabricId])
 assert(json:encode(player.gameData.storageSave) == stock)
-redesign(active.designId, "Redesign", errors.DesignNotExist)
+redesign(closedId, "Redesign", errors.DesignNotExist)
 local emptyDesign = confirm(data, 0).design
-redesign(active.designId, "Redesign", errors.DesignMismatch)
+redesign(closedId, "Redesign", errors.DesignMismatch)
 assert(#redesign(emptyDesign.designId, "Redesign", 0).removedCutoutIds == 0)
 print("PASS design, panels, cut batches, discarded hole boundaries and redesign")

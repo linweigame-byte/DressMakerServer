@@ -13,8 +13,15 @@ local accounts = require "AccountCenter"
 local json = require "json"
 
 -- Player 和 AccountCenter 加载时不注册业务系统，由游戏服统一加载。
-local systems = {"ResourceSystem", "StorageSystem", "ShopSystem", "DressMakeSystem"}
-for _, name in ipairs(systems) do
+local systems = {
+    resourceSystem = "ResourceSystem",
+    storageSystem = "StorageSystem",
+    shopSystem = "ShopSystem",
+    dressMakeSystem = "DressMakeSystem",
+    npcSystem = "NPCSystem",
+    dressCollectionSystem = "DressCollectionSystem",
+}
+for _, name in pairs(systems) do
     assert(not package.loaded["System." .. name], name)
 end
 for name in ("GameCmd RedisCache ServerManage skynet.socket PlayerCenter PlayerRecord Test Game2GameCMD ToAllGameCMD Gm Personal"):gmatch("%S+") do
@@ -24,8 +31,7 @@ package.loaded.ClusterServer = require("Class").class()
 assert(not package.loaded["System.CuttingSystem"])
 require "GameServer"
 assert(server.cuttingSystem and require("System.CuttingSystem") == server.cuttingSystem)
-for _, name in ipairs(systems) do
-    local key = name:sub(1, 1):lower() .. name:sub(2)
+for key, name in pairs(systems) do
     local system = assert(server[key], name)
     assert(type(system.new) == "function" and type(system.InitPlayer) == "function")
     assert(require("System." .. name) == system)
@@ -56,6 +62,9 @@ local function checkNew(data)
     for _, name in ipairs({"resourceSave", "storageSave", "shopSave", "dressMakeSave"}) do
         assert(data[name].isEverInit, name)
     end
+    assert(not next(data.npcSave.allMeasurements))
+    local collection = data.dressCollectionSave
+    assert(collection.lastDressId == 0 and not next(collection.allDresses) and not next(collection.finishedDesignIds))
     assert(data.resourceSave.coin == 400)
     local fabrics, accessories = data.storageSave.allFabrics, data.storageSave.allAccessories
     assert(count(fabrics) == 2 and fabrics.CottonDarkGrey and fabrics.LinenCoolGrey)
@@ -64,6 +73,10 @@ local function checkNew(data)
     end
     assert(count(accessories) == 2 and accessories["Button Round A White"] == 5 and accessories["Button Round A Black"] == 5)
     local shop, dress = data.shopSave, data.dressMakeSave
+    assert(dress.currentDesign == nil and dress.designId == "" and dress.lastDesignId == 0)
+    assert(dress.npcId == "" and dress.questId == "" and not next(dress.measurements))
+    assert(not next(dress.patternSize) and not next(dress.mannequinShape))
+    assert(not next(dress.panels) and not next(dress.sewnJoinQuality))
     checkUnlocks(shop.allUnlockedFabrics, config.Fabric, 156)
     checkUnlocks(shop.allUnlockedAccessories, config.Accessory, 115)
     checkUnlocks(dress.allUnlockedBodices, config.BodiceDefinition, 4)
@@ -128,6 +141,49 @@ local roll = data.storageSave.allFabrics.CottonDarkGrey
 roll.startOffset, roll.length = 0.5, 2.5
 data.shopSave.allUnlockedFabrics = {Burlap = true, missing = true}
 data.dressMakeSave.allUnlockedBodices = {DelilahBodice = true, missing = true}
+
+-- 历史三围与当前委托分别保存，改动传入或取出的读数都不应覆盖历史。
+local npc, album = server.npcSystem, server.dressCollectionSystem
+local size = {chest = 85.5, waist = 65, hips = 90}
+assert(not npc:GetMeasurements(first, "npc1"))
+npc:SetMeasurements(first, "npc1", size)
+size.chest = 90
+local design = data.dressMakeSave
+design.npcId, design.questId = "npc1", "quest1"
+design.measurements = npc:GetMeasurements(first, design.npcId)
+assert(design.measurements.chest == 85.5)
+design.measurements.chest = 86
+assert(npc:GetMeasurements(first, "npc1").chest == 85.5)
+
+-- 入册只复制成衣外观，完工后清空委托和纸样，保留款式解锁及设计编号计数。
+design.designId, design.lastDesignId = "7", 7
+design.bodiceId, design.skirtLayer1Id = "DelilahBodice", "FrillSkirt"
+design.mannequinShape = {chest = 0.5, waist = 0, hips = 1}
+design.panels.p1 = {
+    panelId = "p1", componentType = "Bodice", definitionId = design.bodiceId,
+    fabricId = "CottonDarkGrey", cutX = 1.25, cutY = -0.2, cutAngle = 45,
+    cutoutId = "9", hasBeenCut = true, placedOnMannequin = true
+}
+assert(not album:AddDress(first, "6", "旧请求"))
+local dress, added = album:AddDress(first, "7", "  ")
+assert(added and dress == album:GetDressByDesignId(first, "7"))
+assert(dress.dressId == 1 and dress.name == "第 1 件作品" and dress.createdAt > 0)
+assert(dress.bodiceId == design.bodiceId and dress.skirtLayer1Id == design.skirtLayer1Id)
+assert(not dress.measurements and not dress.panels.p1.cutoutId and not dress.panels.p1.placedOnMannequin)
+design.mannequinShape.chest = 0
+design.panels.p1.cutX = 2
+server.dressMakeSystem:EndCurrentDress(first)
+assert(design.npcId == "" and design.questId == "" and not next(design.measurements))
+assert(design.bodiceId == "" and design.skirtLayer1Id == "" and not next(design.panels))
+assert(design.designId == "" and design.lastDesignId == 7 and design.allUnlockedBodices.DelilahBodice)
+assert(dress.mannequinShape.chest == 0.5 and dress.panels.p1.cutX == 1.25)
+assert(not album:SetDressName(second, 1, "其他玩家"))
+assert(not album:SetDressName(first, 1, "  "))
+local renamed, changed = album:SetDressName(first, 1, " 礼服 ")
+assert(renamed == dress and changed and dress.name == "礼服")
+local same, updated = album:SetDressName(first, 1, "礼服")
+assert(same == dress and not updated)
+
 local instance = loadPlayer(info, data)
 local saved = instance.gameData
 assert(saved.shopSave.allUnlockedFabrics.missing)
@@ -164,6 +220,17 @@ accounts:LoadUserFromMem(info.accountName, info.userID, reconnect)
 instance:Init(request)
 assert(reconnect.data.playerData.gameData == saved and saved.resourceSave.coin == 0)
 assert(next(saved.storageSave.allAccessories) == nil and count(saved.shopSave.allUnlockedFabrics) == 1)
+assert(saved.npcSave.allMeasurements.npc1.chest == 85.5)
+local collection = saved.dressCollectionSave
+assert(collection.lastDressId == 1 and collection.allDresses["1"].name == "礼服")
+assert(collection.finishedDesignIds["7"] == 1)
+-- 新设计开始后收到上一次完工请求，仍返回原成衣，保留新进度。
+saved.dressMakeSave.designId, saved.dressMakeSave.lastDesignId = "8", 8
+local previous, duplicateAdded = album:AddDress(instance, "7", "重复入册")
+assert(duplicateAdded == false)
+assert(previous == album:GetDress(instance, 1) and previous.name == "礼服")
+assert(previous.panels.p1.cutAngle == 45 and saved.dressMakeSave.designId == "8")
+assert(album:GetDressCount(instance) == 1 and album:GetNextDressId(instance) == 2)
 instance:DeleteArchive()
 checkNew(instance.gameData)
 instance:Init(request)

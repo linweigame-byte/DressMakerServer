@@ -31,7 +31,7 @@ local data = {
         allUnlockedCollars = {NoCollar = true},
         allUnlockedSkirts = {FrillSkirt = true},
         allUnlockedSleeves = {ChanterelleSleeve = true},
-        currentDesign = {}
+        designId = ""
     },
     cuttingSave = {lastCutoutId = 0, conformCutouts = {}}
 }
@@ -72,19 +72,21 @@ assert(#second.shopLoginData.unlockedFabricIds == 1 and #second.dressMakeLoginDa
 assert(roll.length == 2.5 and #shop.unlockedFabricIds == 2 and dress.unlockedCollarIds[1] == "NoCollar")
 -- 同一设计包含已裁片、未裁纸样和零分接缝。断言按 ID 查找，避免依赖字典遍历顺序。
 local player = center:GetPlayer(7)
-local design = {
-    designId = "12", npcId = "npc", questId = "quest",
-    measurements = {chest = 85, waist = 65, hips = 90},
-    patternSize = {chest = 86, waist = 66, hips = 91},
-    mannequinShape = {chest = 0, waist = 0, hips = 0},
-    bodiceId = "DelilahBodice", skirtLayer1Id = "FrillSkirt", leftSleeveId = "ChanterelleSleeve",
-    panels = {
-        p1 = {panelId = "p1", componentType = "Bodice", definitionId = "DelilahBodice"},
-        p2 = {panelId = "p2", componentType = "Skirt", definitionId = "FrillSkirt", hasBeenCut = false}
-    },
-    sewnJoinQuality = {seam = 0, other = 88.5}
+local design = data.dressMakeSave
+design.designId = "12"
+design.npcId = "npc"
+design.questId = "quest"
+design.measurements = {chest = 85, waist = 65, hips = 90}
+design.patternSize = {chest = 86, waist = 66, hips = 91}
+design.mannequinShape = {chest = 0, waist = 0, hips = 0}
+design.bodiceId = "DelilahBodice"
+design.skirtLayer1Id = "FrillSkirt"
+design.leftSleeveId = "ChanterelleSleeve"
+design.panels = {
+    p1 = {panelId = "p1", componentType = "Bodice", definitionId = "DelilahBodice"},
+    p2 = {panelId = "p2", componentType = "Skirt", definitionId = "FrillSkirt", hasBeenCut = false}
 }
-data.dressMakeSave.currentDesign = design
+design.sewnJoinQuality = {seam = 0, other = 88.5}
 -- 复用批量裁剪业务逻辑，只在夹具中省去 protobuf 编解码。
 local pb = require "pb"
 pb.decode = function(_, data) return data end
@@ -117,7 +119,7 @@ assert(cutout.x == 1.25 and cutout.y == -0.25 and cutout.angle == 45)
 design.panels.p1.placedOnMannequin = false
 design.measurements.chest = 90
 hole.patternSize.chest = 95
-assert(dressSystem:ClearDesign(player, "12"))
+dressSystem:EndCurrentDress(player)
 local history = center:GetLoginInfo(7).playerData
 assert(history.dressMakeLoginData.currentDesign == nil and #history.cuttingLoginData.cutouts == 1)
 assert(history.cuttingLoginData.cutouts[1].patternSize.chest == 95)
