@@ -27,7 +27,7 @@ local shopSystem = require "System.ShopSystem"
 local dressMakeSystem = require "System.DressMakeSystem"
 local cuttingSystem = require "System.CuttingSystem"
 local npcSystem = require "System.NPCSystem"
-require "System.DressCollectionSystem"
+local dressCollectionSystem = require "System.DressCollectionSystem"
 
 local GameServer = oo.class(clusterServer)
 GameServer.per5MinTotalLoginCount = 300 -- 每5分钟连接数
@@ -88,6 +88,9 @@ function GameServer:Init()
     self.GameCMD[pb.enum("MsgType", "CompleteCut")] = {cuttingSystem, cuttingSystem.CompleteCut}
     self.GameCMD[pb.enum("MsgType", "UndoCut")] = {cuttingSystem, cuttingSystem.UndoCut}
     self.GameCMD[pb.enum("MsgType", "ConfirmNPCMeasurements")] = {npcSystem, npcSystem.ConfirmNPCMeasurements}
+    self.GameCMD[pb.enum("MsgType", "GetDressCollection")] = {dressCollectionSystem, dressCollectionSystem.GetDressCollection}
+    self.GameCMD[pb.enum("MsgType", "GetDressDetail")] = {dressCollectionSystem, dressCollectionSystem.GetDressDetail}
+    self.GameCMD[pb.enum("MsgType", "RenameDress")] = {dressCollectionSystem, dressCollectionSystem.RenameDress}
 
     -- 游戏到游戏指令
     self.Game2GameCMD = {}

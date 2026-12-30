@@ -48,6 +48,11 @@ enum MsgType
   /*----------------------顾客系统----------------------*/
   ConfirmNPCMeasurements = 105001; //确认顾客三围
 
+  /*----------------------成衣图册----------------------*/
+  GetDressCollection = 106001;  //分页查询成衣摘要
+  GetDressDetail = 106002;      //查询单件成衣外观
+  RenameDress = 106003;         //重命名成衣
+
   /*----------------------作弊系统----------------------*/
   CtChangeCoin = 999001;    //作弊器 修改金币
 }
@@ -542,4 +547,64 @@ message S2CConfirmNPCMeasurements
 {
   string npcId = 1;
   MeasurementData measurements = 2; //本单及顾客历史共用的确认结果
+}
+
+/*----------------------成衣图册----------------------*/
+
+// 按入册时间排序，同一秒入册的作品按成衣编号同向排序。
+message C2SGetDressCollection
+{
+  int32 offset = 1;      //起始位置，从 0 开始
+  int32 limit = 2;       //本次请求的作品数量
+  bool newestFirst = 3;  //true 最新在前，false 最早在前
+}
+
+message S2CGetDressCollection
+{
+  int32 totalCount = 1;                  //图册中的成衣总数
+  int32 offset = 2;                      //本页起始位置
+  repeated DressSummaryData dresses = 3; //本页作品摘要，按请求的顺序返回
+}
+
+// 成衣只保留还原布纹所需的裁剪信息，原布卷耗尽后仍可预览。
+message FinishedDressPanelData
+{
+  string panelId = 1;
+  string componentType = 2;
+  string definitionId = 3;
+  string fabricId = 4;
+  double cutX = 5;     //布料绝对坐标（米），已包含布头偏移
+  double cutY = 6;     //米
+  float cutAngle = 7;  //度
+}
+
+// 点击作品时按需下发完整外观。
+message FinishedDressData
+{
+  DressSummaryData summary = 1;
+  DressSelectionData selection = 2;
+  MannequinShapeData mannequinShape = 3;
+  repeated FinishedDressPanelData panels = 4;
+}
+
+message C2SGetDressDetail
+{
+  int32 dressId = 1;
+}
+
+message S2CGetDressDetail
+{
+  FinishedDressData dress = 1;
+}
+
+message C2SRenameDress
+{
+  int32 dressId = 1;
+  string name = 2;
+}
+
+message S2CRenameDress
+{
+  int32 dressId = 1;
+  string name = 2;  //服务端确认的最终名称
 }

@@ -65,7 +65,11 @@ ErrorInfo.ErrorCode = {
     PanelNotCut = 2305,
     PanelAlreadyPlaced = 2306,
     CutoutMismatch = 2307,
-    PanelNotPlaced = 2308
+    PanelNotPlaced = 2308,
+
+    -- 成衣图册
+    DressNotExist = 2401,
+    DressNameEmpty = 2402
 }
 
 -- 消息提示
@@ -122,5 +126,8 @@ ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.PanelAlreadyPlaced] = "请先从人台取
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.CutoutMismatch] = "裁剪记录已变更，请重新选择衣片"
 
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.PanelNotPlaced] = "请先将接缝所需的衣片放到人台上"
+
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.DressNotExist] = "未找到这件作品"
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.DressNameEmpty] = "请输入作品名称"
 
 return ErrorInfo
