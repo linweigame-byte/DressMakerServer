@@ -15,6 +15,8 @@ require "System.StorageSystem"
 require "System.ShopSystem"
 local dressSystem = require "System.DressMakeSystem"
 local cuttingSystem = require "System.CuttingSystem"
+local npcSystem = require "System.NPCSystem"
+local collectionSystem = require "System.DressCollectionSystem"
 
 local data = {
     resourceSave = {isEverInit = true, coin = 123},
@@ -35,6 +37,7 @@ local data = {
     },
     cuttingSave = {lastCutoutId = 0, conformCutouts = {}}
 }
+require("DBData"):CheckNewFields(data, require("PlayerFields").InitGameData)
 local info = {userID = 7, accountName = "test", isNewPlayer = true, accountStatus = 1}
 center:Init()
 center.playerList[7] = {player = Player.new(7, {basicInfo = info, gameData = data})}
@@ -52,6 +55,10 @@ assert(roll.fabricId == "CottonDarkGrey" and roll.length == 2.5 and roll.startOf
 assert(item.key == "Button Round A White" and item.value == 3)
 local shop, dress = first.shopLoginData, first.dressMakeLoginData
 assert(dress.currentDesign == nil and #first.cuttingLoginData.cutouts == 0)
+assert(#first.npcLoginData.measurements == 0)
+local empty = first.dressCollectionLoginData
+assert(empty.totalCount == 0 and empty.nextDressId == 1)
+assert(empty.lastFinishedDesignId == "" and empty.lastFinishedDressId == 0)
 assert(#shop.unlockedFabricIds == 2 and shop.unlockedFabricIds[1] ~= shop.unlockedFabricIds[2])
 for _, id in ipairs(shop.unlockedFabricIds) do assert(data.shopSave.allUnlockedFabrics[id]) end
 assert(shop.unlockedAccessoryIds[1] == "Button Round A White")
@@ -70,18 +77,40 @@ assert(not second.isNewPlayer and second.resourceLoginData.coin == 0)
 assert(second.storageLoginData.fabrics[1].length == 1 and #second.storageLoginData.accessories == 0)
 assert(#second.shopLoginData.unlockedFabricIds == 1 and #second.dressMakeLoginData.unlockedCollarIds == 0)
 assert(roll.length == 2.5 and #shop.unlockedFabricIds == 2 and dress.unlockedCollarIds[1] == "NoCollar")
--- 同一设计包含已裁片、未裁纸样和零分接缝。断言按 ID 查找，避免依赖字典遍历顺序。
+
+-- 接取委托后尚未量体，回包只包含顾客、委托和初始选款。
 local player = center:GetPlayer(7)
 local design = data.dressMakeSave
-design.designId = "12"
 design.npcId = "npc"
 design.questId = "quest"
-design.measurements = {chest = 85, waist = 65, hips = 90}
-design.patternSize = {chest = 86, waist = 66, hips = 91}
-design.mannequinShape = {chest = 0, waist = 0, hips = 0}
 design.bodiceId = "DelilahBodice"
 design.skirtLayer1Id = "FrillSkirt"
 design.leftSleeveId = "ChanterelleSleeve"
+local pending = center:GetLoginInfo(7).playerData.dressMakeLoginData.currentDesign
+assert(pending.npcId == "npc" and pending.questId == "quest" and pending.designId == "")
+assert(pending.bodiceId == design.bodiceId and pending.skirtLayer1Id == design.skirtLayer1Id)
+assert(not pending.measurements and not pending.patternSize and not pending.mannequinShape)
+assert(not pending.panels and not pending.sewnJoins)
+
+-- 已确认的三围可独立于当前设计恢复。历史记录按顾客 ID 核对。
+design.measurements = {chest = 85, waist = 65, hips = 90}
+npcSystem:SetMeasurements(player, "npc", design.measurements)
+npcSystem:SetMeasurements(player, "other", {chest = 88.5, waist = 69, hips = 93})
+local measured = center:GetLoginInfo(7).playerData
+local records = {}
+for _, item in ipairs(measured.npcLoginData.measurements) do
+    records[item.npcId] = item.measurements
+end
+assert(#measured.npcLoginData.measurements == 2 and records.npc.chest == 85 and records.other.chest == 88.5)
+local selection = measured.dressMakeLoginData.currentDesign
+assert(selection.measurements.waist == 65 and not selection.patternSize)
+data.npcSave.allMeasurements.npc.chest = 86
+assert(records.npc.chest == 85 and #first.npcLoginData.measurements == 0)
+
+-- 同一设计包含已裁片、未裁纸样和零分接缝。断言按 ID 查找，避免依赖字典遍历顺序。
+design.designId = "12"
+design.patternSize = {chest = 86, waist = 66, hips = 91}
+design.mannequinShape = {chest = 0, waist = 0, hips = 0}
 design.panels = {
     p1 = {panelId = "p1", componentType = "Bodice", definitionId = "DelilahBodice"},
     p2 = {panelId = "p2", componentType = "Skirt", definitionId = "FrillSkirt", hasBeenCut = false}
@@ -116,6 +145,7 @@ assert(cutout.id == panels.p1.cutoutId and cutout.panelId == "p1" and cutout.fab
 assert(cutout.x == 1.25 and cutout.y == -0.25 and cutout.angle == 45)
 
 -- 模拟完工后仍下发历史孔洞，整卷耗尽后清空。旧回包中的尺寸和裁片状态保持原值。
+assert(collectionSystem:AddDress(player, "12", "礼服"))
 design.panels.p1.placedOnMannequin = false
 design.measurements.chest = 90
 hole.patternSize.chest = 95
@@ -123,6 +153,12 @@ dressSystem:EndCurrentDress(player)
 local history = center:GetLoginInfo(7).playerData
 assert(history.dressMakeLoginData.currentDesign == nil and #history.cuttingLoginData.cutouts == 1)
 assert(history.cuttingLoginData.cutouts[1].patternSize.chest == 95)
+assert(#history.npcLoginData.measurements == 2 and selection.measurements.chest == 85)
+local summary = history.dressCollectionLoginData
+assert(summary.totalCount == 1 and summary.nextDressId == 2)
+assert(summary.lastFinishedDesignId == "12" and summary.lastFinishedDressId == 1)
+assert(not summary.allDresses and not summary.finishedDesignIds and not summary.panels)
+assert(empty.totalCount == 0 and empty.lastFinishedDesignId == "")
 assert(panels.p1.placedOnMannequin and progress.measurements.chest == 85 and cutout.patternSize.chest == 86)
 cuttingSystem:RemoveFabricCutouts(player, "CottonDarkGrey")
 assert(#center:GetLoginInfo(7).playerData.cuttingLoginData.cutouts == 0)

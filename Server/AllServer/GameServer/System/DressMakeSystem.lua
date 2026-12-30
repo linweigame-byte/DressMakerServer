@@ -37,8 +37,8 @@ function DressMakeSystem:GetCurrentDesign(player)
     end
 end
 
--- 按所选款式的 zones 建立纸样清单，无领、无袖等空 zones 不产生裁片。
-local function addPanels(player, panels, componentType, id, unlocked, layer, isLeft)
+-- 接取委托只校验款式，确认设计时才传入 panels，按 zones 生成纸样。
+local function checkStyle(player, panels, componentType, id, unlocked, layer, isLeft)
     if not id or id == "" then
         return
     end
@@ -53,6 +53,9 @@ local function addPanels(player, panels, componentType, id, unlocked, layer, isL
         return errorCode.ErrRequestParam
     end
 
+    if not panels then
+        return
+    end
     for _, panelId in ipairs(definition.zones) do
         if panels[panelId] then
             return errorCode.NoExistCfg
@@ -82,13 +85,53 @@ local function validShape(shape)
     return shape and inRange(shape.chest) and inRange(shape.waist) and inRange(shape.hips)
 end
 
+-- 初始选款与确认设计共用校验规则：必须有衣身和至少一层裙摆。
+local function validateSelection(player, data, panels)
+    if not data or not data.bodiceId or data.bodiceId == "" then
+        return errorCode.ErrRequestParam
+    end
+
+    local save = player.gameData.dressMakeSave
+    local err = checkStyle(player, panels, "Bodice", data.bodiceId, save.allUnlockedBodices)
+    if err then
+        return err
+    end
+
+    local hasSkirt = false
+    for layer = 1, 3 do
+        local id = data["skirtLayer" .. layer .. "Id"]
+        if id and id ~= "" then
+            err = checkStyle(player, panels, "Skirt", id, save.allUnlockedSkirts, layer)
+            if err then
+                return err
+            end
+            hasSkirt = true
+        end
+    end
+    if not hasSkirt then
+        return errorCode.ErrRequestParam
+    end
+
+    return checkStyle(player, panels, "Collar", data.collarId, save.allUnlockedCollars)
+        or checkStyle(player, panels, "Sleeve", data.leftSleeveId, save.allUnlockedSleeves, nil, true)
+        or checkStyle(player, panels, "Sleeve", data.rightSleeveId, save.allUnlockedSleeves, nil, false)
+end
+
+local function setSelection(save, data)
+    save.bodiceId = data.bodiceId
+    save.collarId = data.collarId or ""
+    save.skirtLayer1Id = data.skirtLayer1Id or ""
+    save.skirtLayer2Id = data.skirtLayer2Id or ""
+    save.skirtLayer3Id = data.skirtLayer3Id or ""
+    save.leftSleeveId = data.leftSleeveId or ""
+    save.rightSleeveId = data.rightSleeveId or ""
+end
+
 function DressMakeSystem:CreateDesign(player, data)
     if self:GetCurrentDesign(player) then
         return nil, errorCode.DesignAlreadyExist
     end
-    -- 当前委托由客户端生成，暂时只检查顾客和委托 ID 是否填写。
-    if not data.npcId or data.npcId == "" or not data.questId or data.questId == "" or not data.bodiceId or
-        data.bodiceId == "" then
+    if not data.npcId or data.npcId == "" or not data.questId or data.questId == "" then
         return nil, errorCode.ErrRequestParam
     end
     if not validMeasurements(data.measurements) or not validMeasurements(data.patternSize) or
@@ -97,53 +140,17 @@ function DressMakeSystem:CreateDesign(player, data)
     end
 
     -- 先在临时表中生成所有裁片，校验通过后才分配设计编号、写入存档。
-    local save = player.gameData.dressMakeSave
     local panels = {}
-    local err = addPanels(player, panels, "Bodice", data.bodiceId, save.allUnlockedBodices)
+    local err = validateSelection(player, data, panels)
     if err then
         return nil, err
     end
 
-    -- 必须要有一层裙子
-    local hasSkirt = false
-    for layer = 1, 3 do
-        local id = data["skirtLayer" .. layer .. "Id"]
-        if id and id ~= "" then
-            err = addPanels(player, panels, "Skirt", id, save.allUnlockedSkirts, layer)
-            if err then
-                return nil, err
-            end
-            hasSkirt = true
-        end
-    end
-    if not hasSkirt then
-        return nil, errorCode.ErrRequestParam
-    end
-
-    err = addPanels(player, panels, "Collar", data.collarId, save.allUnlockedCollars)
-    if err then
-        return nil, err
-    end
-    err = addPanels(player, panels, "Sleeve", data.leftSleeveId, save.allUnlockedSleeves, nil, true)
-    if err then
-        return nil, err
-    end
-    err = addPanels(player, panels, "Sleeve", data.rightSleeveId, save.allUnlockedSleeves, nil, false)
-    if err then
-        return nil, err
-    end
-
+    local save = player.gameData.dressMakeSave
     save.npcId = data.npcId
     save.questId = data.questId
     save.measurements = table.deeoCopy(data.measurements)
-    save.bodiceId = data.bodiceId
-    save.collarId = data.collarId or ""
-    save.skirtLayer1Id = data.skirtLayer1Id or ""
-    save.skirtLayer2Id = data.skirtLayer2Id or ""
-    save.skirtLayer3Id = data.skirtLayer3Id or ""
-    save.leftSleeveId = data.leftSleeveId or ""
-    save.rightSleeveId = data.rightSleeveId or ""
-
+    setSelection(save, data)
     save.lastDesignId = save.lastDesignId + 1
     save.designId = tostring(save.lastDesignId)
     save.patternSize = table.deeoCopy(data.patternSize)
@@ -243,8 +250,33 @@ function DressMakeSystem:SetJoinStitched(design, joinId, quality)
     return true
 end
 
--- 确认成功和重新登录都下发同一份设计结构。存档按 ID 索引，协议按列表传递。
+-- 从接取委托开始就可以恢复选款。重新设计会清空设计编号，但仍保留当前委托。
 local function buildDesignData(design)
+    if design.questId == "" then
+        return nil
+    end
+
+    local data = {
+        designId = design.designId,
+        npcId = design.npcId,
+        questId = design.questId,
+        bodiceId = design.bodiceId,
+        collarId = design.collarId,
+        skirtLayer1Id = design.skirtLayer1Id,
+        skirtLayer2Id = design.skirtLayer2Id,
+        skirtLayer3Id = design.skirtLayer3Id,
+        leftSleeveId = design.leftSleeveId,
+        rightSleeveId = design.rightSleeveId
+    }
+    -- 尚未量体时省略三围，避免客户端把空消息当作有效读数。
+    if next(design.measurements) then
+        data.measurements = table.deeoCopy(design.measurements)
+    end
+    if design.designId == "" then
+        return data
+    end
+
+    -- 确认设计后才有制版尺寸、人台形状和制作进度。
     local panels, sewnJoins = {}, {}
     for _, panel in pairs(design.panels) do
         panels[#panels + 1] = table.deeoCopy(panel)
@@ -257,35 +289,75 @@ local function buildDesignData(design)
         }
     end
 
-    return {
-        designId = design.designId,
-        npcId = design.npcId,
-        questId = design.questId,
-        measurements = table.deeoCopy(design.measurements),
-        bodiceId = design.bodiceId,
-        collarId = design.collarId,
-        skirtLayer1Id = design.skirtLayer1Id,
-        skirtLayer2Id = design.skirtLayer2Id,
-        skirtLayer3Id = design.skirtLayer3Id,
-        leftSleeveId = design.leftSleeveId,
-        rightSleeveId = design.rightSleeveId,
-        patternSize = table.deeoCopy(design.patternSize),
-        mannequinShape = table.deeoCopy(design.mannequinShape),
-        panels = panels,
-        sewnJoins = sewnJoins
-    }
+    data.patternSize = table.deeoCopy(design.patternSize)
+    data.mannequinShape = table.deeoCopy(design.mannequinShape)
+    data.panels = panels
+    data.sewnJoins = sewnJoins
+    return data
 end
 
 function DressMakeSystem:GetLoginData(player)
     local save = player.gameData.dressMakeSave
-    local design = self:GetCurrentDesign(player)
     return {
         unlockedBodiceIds = tableUtility:TableKeys(save.allUnlockedBodices),
         unlockedCollarIds = tableUtility:TableKeys(save.allUnlockedCollars),
         unlockedSkirtIds = tableUtility:TableKeys(save.allUnlockedSkirts),
         unlockedSleeveIds = tableUtility:TableKeys(save.allUnlockedSleeves),
-        currentDesign = design and buildDesignData(design)
+        currentDesign = buildDesignData(save)
     }
+end
+
+-- 只从当前顾客的委托中随机选择，存档记录委托配置 ID。
+local function pickQuestId(player, npcId)
+    local ids = {}
+    for _, quest in pairs(skynet.server.gameConfig:GetPlayerAllCfg(player, "Quest")) do
+        if quest.npcId == npcId then
+            ids[#ids + 1] = quest.id
+        end
+    end
+    if #ids > 0 then
+        return ids[math.random(#ids)]
+    end
+end
+
+function DressMakeSystem:StartDressQuest(player, c2sData, s2cData)
+    local request = pb.decode("C2SStartDressQuest", c2sData.data)
+    if self:GetCurrentDesign(player) then
+        s2cData.code = errorCode.DesignAlreadyExist
+        return
+    end
+
+    local npcId = request.npcId
+    if not npcId or npcId == "" then
+        s2cData.code = errorCode.ErrRequestParam
+        return
+    end
+    if not skynet.server.gameConfig:GetPlayerAllCfg(player, "NPC")[npcId] then
+        s2cData.code = errorCode.NoExistCfg
+        return
+    end
+    local err = validateSelection(player, request.selection)
+    if err then
+        s2cData.code = err
+        return
+    end
+    local questId = pickQuestId(player, npcId)
+    if not questId then
+        s2cData.code = errorCode.NoExistCfg
+        return
+    end
+
+    -- 校验通过后再替换当前委托。只沿用这位顾客已确认的三围，新顾客从空记录开始。
+    local save = player.gameData.dressMakeSave
+    save.measurements = skynet.server.npcSystem:GetMeasurements(player, npcId) or {}
+    save.npcId = npcId
+    save.questId = questId
+    setSelection(save, request.selection)
+
+    s2cData.code = errorInfo.Suc
+    s2cData.data = pb.encode("S2CStartDressQuest", {
+        currentDress = buildDesignData(save)
+    })
 end
 
 function DressMakeSystem:ConfirmDressDesign(player, c2sData, s2cData)

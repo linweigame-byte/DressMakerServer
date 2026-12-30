@@ -99,5 +99,17 @@ function DressCollectionSystem:SetDressName(player, dressId, name)
     return dress, true
 end
 
+function DressCollectionSystem:GetLoginData(player)
+    -- 重登时用最近入册的设计编号核对完工结果，成衣列表和外观按需获取。
+    local lastId = player.gameData.dressCollectionSave.lastDressId
+    local lastDress = self:GetDress(player, lastId)
+    return {
+        totalCount = self:GetDressCount(player),
+        nextDressId = self:GetNextDressId(player),
+        lastFinishedDesignId = lastDress and lastDress.designId or "",
+        lastFinishedDressId = lastId
+    }
+end
+
 skynet.server.dressCollectionSystem = DressCollectionSystem
 return DressCollectionSystem

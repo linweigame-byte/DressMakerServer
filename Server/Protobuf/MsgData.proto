@@ -38,6 +38,7 @@ enum MsgType
   SetPanelPlaced = 103002;      //放置或取回人台上的裁片
   CompleteSewing = 103003;      //完成一条接缝
   CloseDressDesign = 103004;    //结束当前设计
+  StartDressQuest = 103005;     //接取制衣委托
 
   /*----------------------裁剪系统----------------------*/
   CompleteCut = 104001;  //确认裁剪
@@ -112,6 +113,8 @@ message PlayerData
   ShopLoginData shopLoginData = 5;
   DressMakeLoginData dressMakeLoginData = 6;
   CuttingLoginData cuttingLoginData = 7;
+  NPCLoginData npcLoginData = 8;
+  DressCollectionLoginData dressCollectionLoginData = 9;
 }
 
 //资源系统登录数据
@@ -150,7 +153,28 @@ message DressMakeLoginData
   repeated string unlockedCollarIds = 2;   //已解锁的领口 ID
   repeated string unlockedSkirtIds = 3;    //已解锁的裙摆 ID
   repeated string unlockedSleeveIds = 4;   //已解锁的袖子 ID
-  DressDesignData currentDesign = 5;       //未确认设计时省略
+  DressDesignData currentDesign = 5;       //没有进行中的委托时省略
+}
+
+//顾客最近一次确认的三围，按 NPC 配置 ID 查找。
+message NPCMeasurementData
+{
+  string npcId = 1;
+  MeasurementData measurements = 2;   //胸围、腰围、臀围（厘米）
+}
+
+message NPCLoginData
+{
+  repeated NPCMeasurementData measurements = 1;   //仅下发已有量体记录的顾客
+}
+
+//登录只下发图册摘要，列表和成衣外观在打开图册时按需获取。
+message DressCollectionLoginData
+{
+  int32 totalCount = 1;               //已入册的成衣数量
+  int32 nextDressId = 2;              //下一件成衣编号，用于生成默认名称
+  string lastFinishedDesignId = 3;    //最近入册的设计 ID，重登时用于核对完工结果
+  int32 lastFinishedDressId = 4;      //对应的成衣编号，尚无成衣时为 0
 }
 
 //登录包返回
@@ -266,13 +290,25 @@ message MannequinShapeData
   float hips = 3;
 }
 
-//已确认的服装设计及其制作进度。
+//委托初始选款和成衣外观共用的部件款式。
+message DressSelectionData
+{
+  string bodiceId = 1;
+  string collarId = 2;
+  string skirtLayer1Id = 3;
+  string skirtLayer2Id = 4;
+  string skirtLayer3Id = 5;
+  string leftSleeveId = 6;
+  string rightSleeveId = 7;
+}
+
+//当前委托及制作进度。确认设计后才下发纸样尺寸、人台形状、裁片和接缝。
 message DressDesignData
 {
-  string designId = 1;                    //本次设计 ID
+  string designId = 1;                    //空字符串表示尚未确认设计
   string npcId = 2;                       //顾客 ID
   string questId = 3;                     //委托配置 ID
-  MeasurementData measurements = 4;       //顾客三围
+  MeasurementData measurements = 4;       //已确认的顾客三围，尚无记录时省略
   string bodiceId = 5;
   string collarId = 6;
   string skirtLayer1Id = 7;
@@ -400,6 +436,19 @@ message S2CCloseDressDesign
 {
   string designId = 1;
   repeated string removedCutoutIds = 2; //仅返回本次实际清除的孔洞，编号在玩家内唯一
+}
+
+//客户端从已解锁款式中选择初始搭配，服务端根据顾客分配委托。
+message C2SStartDressQuest
+{
+  string npcId = 1;                 //顾客 ID
+  DressSelectionData selection = 2; //初始选款
+}
+
+//接取成功后复用登录时的制作数据。尚未确认设计，designId 为空。
+message S2CStartDressQuest
+{
+  DressDesignData currentDress = 1; //当前委托、选款及可沿用的顾客三围
 }
 
 /*----------------------裁剪系统----------------------*/

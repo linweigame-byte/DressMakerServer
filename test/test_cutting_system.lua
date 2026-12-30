@@ -411,7 +411,12 @@ assert(save.leftSleeveId == data.leftSleeveId and save.rightSleeveId == data.rig
 local deleted = {}
 for _, id in ipairs(closed.removedCutoutIds) do deleted[id] = true end
 assert(deleted[cotton.id] and deleted[linen.id])
-assert(not dress:GetLoginData(player).currentDesign)
+-- 重新设计后仍能从登录数据恢复委托，旧人台、裁片和接缝已清空。
+local pending = dress:GetLoginData(player).currentDesign
+assert(pending.designId == "" and pending.npcId == data.npcId and pending.questId == data.questId)
+assert(pending.measurements.chest == 85 and pending.bodiceId == data.bodiceId)
+assert(not pending.patternSize and not pending.mannequinShape and not pending.panels and not pending.sewnJoins)
+assert(not dress:GetCurrentDesign(player))
 local history = cutting:GetLoginData(player).cutouts
 assert(#history == 1 and history[1].id == otherCut.id)
 assert(not player.gameData.cuttingSave.conformCutouts[fabricId])

@@ -18,5 +18,17 @@ function NPCSystem:SetMeasurements(player, npcId, measurements)
     player.gameData.npcSave.allMeasurements[npcId] = table.deeoCopy(measurements)
 end
 
+function NPCSystem:GetLoginData(player)
+    -- 存档按顾客 ID 索引，登录时只展开已确认的量体记录。
+    local records = {}
+    for npcId, measurements in pairs(player.gameData.npcSave.allMeasurements) do
+        records[#records + 1] = {
+            npcId = npcId,
+            measurements = table.deeoCopy(measurements)
+        }
+    end
+    return {measurements = records}
+end
+
 skynet.server.npcSystem = NPCSystem
 return NPCSystem

@@ -481,7 +481,9 @@ function PlayerCenter:GetLoginInfo(userId)
         storageLoginData = skynet.server.storageSystem:GetLoginData(player),
         shopLoginData = skynet.server.shopSystem:GetLoginData(player),
         dressMakeLoginData = skynet.server.dressMakeSystem:GetLoginData(player),
-        cuttingLoginData = skynet.server.cuttingSystem:GetLoginData(player)
+        cuttingLoginData = skynet.server.cuttingSystem:GetLoginData(player),
+        npcLoginData = skynet.server.npcSystem:GetLoginData(player),
+        dressCollectionLoginData = skynet.server.dressCollectionSystem:GetLoginData(player)
     }
 
     local curDetail = skynet.server.personal:GetDetail(userId)
