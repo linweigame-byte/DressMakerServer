@@ -8,7 +8,7 @@ for name in ("Log GameCmd RedisCache ServerManage skynet.socket PlayerCenter Pla
     package.loaded[name] = {}
 end
 package.loaded.ClusterServer = require("Class").class()
-local commands = {GetDressCollection = 106001, GetDressDetail = 106002, RenameDress = 106003}
+local commands = {GetDressCollection = 106001, GetDressDetail = 106002, RenameDress = 106003, CtGenerateRandomDress = 999002}
 local command
 package.loaded.pb = {
     enum = function(_, name) return commands[name] or name end,
@@ -24,7 +24,8 @@ game:Init()
 local album = server.dressCollectionSystem
 local function send(player, name, request, expected)
     command = name
-    local route = assert(game.GameCMD[commands[name]])
+    local routes = name == "CtGenerateRandomDress" and game.CheatCMD or game.GameCMD
+    local route = assert(routes[commands[name]])
     assert(route[1] == album and route[2] == album[name])
     local response = {}
     route[2](route[1], player, {data = request}, response)
@@ -109,3 +110,114 @@ player.gameData = json:decode(json:encode(player.gameData))
 album:InitPlayer(player)
 assert(page(0, true, 2).dresses[2].name == result.name)
 print("PASS dress collection paging, detail, rename and player isolation")
+
+-- 真实款式和布料配置。保留进行中的委托、库存和永久孔洞，检查随机生成的隔离性。
+local config = require "GameConfig"
+for _, name in ipairs({"BodiceDefinition", "CollarDefinition", "SkirtDefinition", "SleeveDefinition", "Fabric"}) do
+    config:LoadOneJson("GameConfig", "Server/Config/GameConfig/" .. name .. "_data.json")
+end
+server.dressMakeSystem:InitPlayer(player)
+local data = player.gameData
+local design = data.dressMakeSave
+design.designId, design.questId = "124", "quest"
+data.storageSave.allFabrics.Burlap = {length = 2, startOffset = 1}
+data.cuttingSave.conformCutouts.Burlap = {["1"] = {id = "1"}}
+local snapshot = json:encode(data)
+local order = player.tmpData.dressOrder
+
+local function checkRandomDress(dress)
+    assert(dress.dressId == 24 and dress.name == "随机作品 024" and dress.createdAt == now)
+    assert(not dress.designId and dress.mannequinShape ~= design.mannequinShape)
+    for _, key in ipairs({"chest", "waist", "hips"}) do
+        local value = dress.mannequinShape[key]
+        assert(value >= 0 and value <= 1)
+    end
+
+    local expected = {}
+    local function checkPart(kind, id, unlocked)
+        assert(unlocked[id])
+        local style = config[kind .. "Definition"][id]
+        local fabricId
+        for _, panelId in ipairs(style.zones) do
+            local panel = assert(dress.panels[panelId])
+            assert(panel.panelId == panelId and panel.definitionId == id and panel.componentType == kind)
+            fabricId = fabricId or panel.fabricId
+            assert(panel.fabricId == fabricId and config.Fabric[fabricId].material ~= "")
+            assert(panel.cutX >= 0.5 and panel.cutX <= 9.5 and panel.cutY >= -0.25 and panel.cutY <= 0.25)
+            assert(panel.cutAngle >= -180 and panel.cutAngle <= 180 and not panel.cutoutId)
+            expected[panelId] = true
+        end
+        return style
+    end
+    checkPart("Bodice", dress.bodiceId, design.allUnlockedBodices)
+    checkPart("Collar", dress.collarId, design.allUnlockedCollars)
+    assert(checkPart("Sleeve", dress.leftSleeveId, design.allUnlockedSleeves).isLeft)
+    assert(not checkPart("Sleeve", dress.rightSleeveId, design.allUnlockedSleeves).isLeft)
+    assert(dress.skirtLayer1Id ~= "")
+    for layer = 1, 3 do
+        local id = dress["skirtLayer" .. layer .. "Id"]
+        if id ~= "" then
+            assert(checkPart("Skirt", id, design.allUnlockedSkirts).layer == layer)
+        end
+    end
+    for panelId in pairs(dress.panels) do assert(expected[panelId]) end
+end
+
+for i = 1, 30 do
+    checkRandomDress(assert(album:GenerateRandomDressForCheat(player)))
+end
+assert(json:encode(data) == snapshot and player.tmpData.dressOrder == order)
+
+-- 只解锁第三层时仍可生成，无袖选项保留 ID，空材质布料不参与取样。
+design.allUnlockedSkirts = {TestSuitSet02_Skirt = true}
+design.allUnlockedSleeves = {NoSleeves = true, NoRightSleeve = true}
+design.allUnlockedCollars = {}
+local fabrics = config.Fabric
+config.Fabric = {Burlap = config.Fabric.Burlap, empty = {id = "empty", material = ""}}
+local sample = assert(album:GenerateRandomDressForCheat(player))
+assert(sample.skirtLayer1Id == "" and sample.skirtLayer2Id == "" and sample.skirtLayer3Id == "TestSuitSet02_Skirt")
+assert(sample.collarId == "" and sample.leftSleeveId == "NoSleeves" and sample.rightSleeveId == "NoRightSleeve")
+for _, panel in pairs(sample.panels) do
+    assert(panel.fabricId == "Burlap" and (panel.componentType == "Bodice" or panel.componentType == "Skirt"))
+end
+config.Fabric.Burlap = nil
+local beforeFailure = json:encode(data)
+send(player, "CtGenerateRandomDress", {}, errors.NoExistCfg)
+assert(json:encode(data) == beforeFailure and album:GetNextDressId(player) == 24)
+config.Fabric = fabrics
+print("PASS random dress style selection, panel sampling and save isolation")
+
+-- 正式作品 23 之后连续生成两件随机作品。制作进度、库存和正式完工索引都应保留。
+local function productionState()
+    return json:encode({data.dressMakeSave, data.storageSave, data.cuttingSave, data.dressCollectionSave.finishedDesignIds})
+end
+local beforeRandom = productionState()
+for id = 24, 25 do
+    local response = send(player, "CtGenerateRandomDress", {})
+    assert(response.totalCount == id and response.nextDressId == id + 1)
+    assert(response.dress.dressId == id and response.dress.name == string.format("随机作品 %03d", id))
+    assert(response.dress.createdAt == now and not response.dress.panels and not response.dress.mannequinShape)
+    assert(not album:GetDress(player, id).designId and productionState() == beforeRandom)
+    assert(page(0, true, 1).dresses[1].dressId == id)
+end
+local retry, added = album:AddDress(player, "123", "重试")
+assert(not added and retry.dressId == 23 and album:GetDressCount(player) == 25)
+assert(design.designId == "124" and design.questId == "quest")
+send(player, "RenameDress", {dressId = 24, name = "随机礼服"})
+send(other, "GetDressDetail", {dressId = 24}, errors.DressNotExist)
+
+-- 重新读档后，图册总数包含随机作品，正式完工仍可按设计编号找回原作品。
+player.gameData = json:decode(json:encode(data))
+album:InitPlayer(player)
+local login = album:GetLoginData(player)
+assert(login.totalCount == 25 and login.nextDressId == 26)
+assert(album:GetDressByDesignId(player, "123").dressId == 23)
+local restored = send(player, "GetDressDetail", {dressId = 24}).dress
+assert(restored.summary.name == "随机礼服" and #restored.panels > 0)
+assert(restored.selection.skirtLayer3Id == "TestSuitSet02_Skirt")
+assert(page(0, true, 2).dresses[2].name == restored.summary.name)
+add(player, 26, now + 1)
+login = album:GetLoginData(player)
+assert(login.totalCount == 26 and login.nextDressId == 27)
+assert(album:GetDressByDesignId(player, "126").dressId == 26)
+print("PASS random dress insertion, paging, rename, reload and formal finish retries")

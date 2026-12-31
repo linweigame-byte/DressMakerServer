@@ -220,7 +220,7 @@ assert(json:encode(finish(id, "重试", 0)) == json:encode(result))
 -- 读档并开始下一件后重发旧请求，不能覆盖名称、重复入册或清掉新设计。
 player.gameData = json:decode(json:encode(player.gameData))
 save = player.gameData.dressMakeSave
-assert(album:GetLoginData(player).lastFinishedDesignId == id)
+assert(album:GetDressByDesignId(player, id).dressId == 1)
 assert(start("Cha3Test", selection, 0).measurements.chest == 86.75)
 local nextId = dress:CreateDesign(player, request).designId
 local beforeRetry = json:encode(player.gameData)
@@ -237,5 +237,5 @@ assert(second.dress.dressId == 2 and second.dress.name == "第 2 件作品")
 assert(second.totalCount == 2 and second.nextDressId == 3)
 local replay = finish(id, "", 0)
 assert(replay.dress.dressId == 1 and replay.totalCount == 2 and replay.nextDressId == 3)
-assert(album:GetLoginData(player).lastFinishedDesignId == nextId)
+assert(album:GetDressByDesignId(player, nextId).dressId == 2)
 print("PASS quest, measurements, redesign, finish validation, collection and retries")

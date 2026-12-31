@@ -57,8 +57,13 @@ local shop, dress = first.shopLoginData, first.dressMakeLoginData
 assert(dress.currentDesign == nil and #first.cuttingLoginData.cutouts == 0)
 assert(#first.npcLoginData.measurements == 0)
 local empty = first.dressCollectionLoginData
-assert(empty.totalCount == 0 and empty.nextDressId == 1)
-assert(empty.lastFinishedDesignId == "" and empty.lastFinishedDressId == 0)
+local function checkCollectionLogin(summary, total)
+    assert(summary.totalCount == total and summary.nextDressId == total + 1)
+    for key in pairs(summary) do
+        assert(key == "totalCount" or key == "nextDressId", key)
+    end
+end
+checkCollectionLogin(empty, 0)
 assert(#shop.unlockedFabricIds == 2 and shop.unlockedFabricIds[1] ~= shop.unlockedFabricIds[2])
 for _, id in ipairs(shop.unlockedFabricIds) do assert(data.shopSave.allUnlockedFabrics[id]) end
 assert(shop.unlockedAccessoryIds[1] == "Button Round A White")
@@ -154,11 +159,8 @@ local history = center:GetLoginInfo(7).playerData
 assert(history.dressMakeLoginData.currentDesign == nil and #history.cuttingLoginData.cutouts == 1)
 assert(history.cuttingLoginData.cutouts[1].patternSize.chest == 95)
 assert(#history.npcLoginData.measurements == 2 and selection.measurements.chest == 85)
-local summary = history.dressCollectionLoginData
-assert(summary.totalCount == 1 and summary.nextDressId == 2)
-assert(summary.lastFinishedDesignId == "12" and summary.lastFinishedDressId == 1)
-assert(not summary.allDresses and not summary.finishedDesignIds and not summary.panels)
-assert(empty.totalCount == 0 and empty.lastFinishedDesignId == "")
+checkCollectionLogin(history.dressCollectionLoginData, 1)
+checkCollectionLogin(empty, 0)
 assert(panels.p1.placedOnMannequin and progress.measurements.chest == 85 and cutout.patternSize.chest == 86)
 cuttingSystem:RemoveFabricCutouts(player, "CottonDarkGrey")
 assert(#center:GetLoginInfo(7).playerData.cuttingLoginData.cutouts == 0)

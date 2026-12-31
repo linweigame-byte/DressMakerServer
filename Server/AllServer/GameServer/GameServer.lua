@@ -71,6 +71,7 @@ function GameServer:Init()
     -- 作弊器指令
     self.CheatCMD = {}
     self.CheatCMD[pb.enum("MsgType", "CtChangeCoin")] = {resourceSystem, resourceSystem.CtChangeCoin}
+    self.CheatCMD[pb.enum("MsgType", "CtGenerateRandomDress")] = {dressCollectionSystem, dressCollectionSystem.CtGenerateRandomDress}
 
     -- 游戏指令
     self.GameCMD = {}

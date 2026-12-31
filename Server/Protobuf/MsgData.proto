@@ -181,8 +181,7 @@ message DressCollectionLoginData
 {
   int32 totalCount = 1;               //已入册的成衣数量
   int32 nextDressId = 2;              //下一件成衣编号，用于生成默认名称
-  string lastFinishedDesignId = 3;    //最近入册的设计 ID，重登时用于核对完工结果
-  int32 lastFinishedDressId = 4;      //对应的成衣编号，尚无成衣时为 0
+  reserved 3, 4;  // 预览恢复依据当前制衣进度，保留原字段编号
 }
 
 //登录包返回

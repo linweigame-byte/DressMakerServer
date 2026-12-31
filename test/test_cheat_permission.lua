@@ -2,24 +2,25 @@
 dofile("Server/Config/config.path")
 package.path = lua_path
 local function noop() end
-local server = {gameConfig = {IsTest = function() return true end}}
+local server = {}
 package.loaded.skynet = {server = server, getenv = function() return "100" end, GetTime = os.time}
 for name in ([[
     GameCmd RedisCache ServerManage AccountCenter PlayerRecord Test Game2GameCMD ToAllGameCMD Gm Personal
-    skynet.db.mysql skynet.socket skynet.crypt http.httpd http.sockethelper http.url
+    skynet.db.mysql skynet.socket skynet.crypt http.httpd http.sockethelper http.url protoc
 ]]):gmatch("%S+") do
     package.loaded[name] = {}
 end
 package.loaded.Log = {info = noop}
-local changeCoinCmd = 999001
+local changeCoinCmd, randomDressCmd = 999001, 999002
+local commands = {CtChangeCoin = changeCoinCmd, CtGenerateRandomDress = randomDressCmd}
 package.loaded.pb = {
-    enum = function(_, name) return name == "CtChangeCoin" and changeCoinCmd or name end,
+    enum = function(_, name) return commands[name] or name end,
     decode = function(name, data)
         assert(name == "C2SMsgData" or name == "C2SCtChangeCoin")
         return data
     end,
     encode = function(name, data)
-        assert(name == "InitMsgData" or name == "S2CMsgData" or name == "S2CCtChangeCoin")
+        assert(name == "InitMsgData" or name == "S2CMsgData" or name == "S2CCtChangeCoin" or name == "S2CCtGenerateRandomDress")
         return data
     end,
 }
@@ -27,6 +28,11 @@ server.clusterServer = require("Class").class()
 server.clusterServer.IsGameServer = function() return true end
 package.loaded.ClusterServer = server.clusterServer
 require "Common"
+local config = require "GameConfig"
+config.BasicConfig = {isTest = true}
+for _, name in ipairs({"BodiceDefinition", "CollarDefinition", "SkirtDefinition", "SleeveDefinition", "Fabric"}) do
+    config:LoadOneJson("GameConfig", "Server/Config/GameConfig/" .. name .. "_data.json")
+end
 local game = require "GameServer"
 local center = require "PlayerCenter"
 local tcp = require "TcpServer"
@@ -48,6 +54,8 @@ game:Init()
 
 local info = {accountName = "tester_100", accountStatus = types.AccountStatus_Normal}
 local player = require("Player").new(7, {basicInfo = info, gameData = {}})
+require("DBData"):Traversal(player.gameData, require("PlayerFields").InitGameData)
+server.dressMakeSystem:InitPlayer(player)
 player.InitNoData = noop
 center:Init()
 local session = {userId = 7, player = player, status = center.Status_Playing,
@@ -81,6 +89,29 @@ end
 
 local external = "203.0.113.7"
 local internal = "192.168.0.1"
+local album = server.dressCollectionSystem
+local dressRoute = assert(game.CheatCMD[randomDressCmd])
+assert(dressRoute[1] == album and dressRoute[2] == album.CtGenerateRandomDress and not game.GameCMD[randomDressCmd])
+
+-- 随机作品参与图册计数，正式完工的设计索引保持为空。
+local function generateDress(addr, code, count)
+    local response = tcp:TcpRecv({
+        isConnect = true, netType = session.netType, socketId = 42, addr = addr,
+        data = {cmd = randomDressCmd, data = ""},
+    })
+    assert(response.cmd == randomDressCmd and response.code == code)
+    local login = album:GetLoginData(player)
+    assert(login.totalCount == count and login.nextDressId == count + 1)
+    assert(not next(player.gameData.dressCollectionSave.finishedDesignIds))
+    if code == 0 then
+        assert(response.data.dress.dressId == count and response.data.totalCount == count)
+    else
+        assert(not response.data.dress)
+    end
+end
+generateDress(external, errors.NoRight, 0)
+generateDress(internal, 0, 1)
+
 local resource = server.resourceSystem
 local route = assert(game.CheatCMD[changeCoinCmd])
 assert(route[1] == resource and route[2] == resource.CtChangeCoin and not game.GameCMD[changeCoinCmd])
@@ -126,10 +157,12 @@ whitelist.tester = nil
 player:Init({data = {}})
 check(cheat, external, 2052)
 game:GMAddWhiteList({account = player.account, remark = "test"})
+generateDress(external, 0, 2)
 changeCoin(external, 25, 0, 25)
 check(cheat, nil, 0, "cheat")
 check(cheat, "192.168.1.2", 0, "cheat")
 game:GMRemoveWhiteList({account = player.account})
+generateDress(external, errors.NoRight, 2)
 changeCoin(external, -25, errors.NoRight, 25)
 check(cheat, external, 2052)
 
@@ -144,4 +177,4 @@ session.status = center.Status_Offline
 check(cheat, "192.168.1.2", errors.UserOffline)
 session.status, session.socketId = center.Status_Playing, 43
 check(cheat, "192.168.1.2", errors.NoExistSocketId)
-print("PASS cheat permissions, account changes, connection IP and coin changes")
+print("PASS cheat permissions, account changes, connection IP, coin changes and random dresses")
