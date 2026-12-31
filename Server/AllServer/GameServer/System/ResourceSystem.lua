@@ -1,5 +1,7 @@
 local skynet = require "skynet"
 local oo = require "Class"
+local pb = require "pb"
+local errorInfo = require "ErrorInfo"
 local ItemTypeConst = require "ItemTypeConst"
 local ResourceSystem = oo.class()
 
@@ -110,6 +112,27 @@ end
 
 function ResourceSystem:ReduceCoin(player, amount)
     return self:ReduceItem(player, ItemTypeConst.Coin, amount)
+end
+
+-- 作弊器传入带符号的变化量，通用资源接口只接收正整数。
+function ResourceSystem:CtChangeCoin(player, c2sData, s2cData)
+    local request = pb.decode("C2SCtChangeCoin", c2sData.data or "")
+    local amount = request.amount or 0
+    local coin
+    if amount < 0 then
+        coin = self:ReduceCoin(player, -amount)
+    else
+        coin = self:AddItem(player, ItemTypeConst.Coin, amount)
+    end
+
+    if not coin then
+        s2cData.code = amount < 0 and errorInfo.ErrorCode.CoinNotEnough or errorInfo.ErrorCode.ErrRequestParam
+        return
+    end
+
+    -- 客户端按最终余额刷新，恰好扣完时也返回成功。
+    s2cData.code = errorInfo.Suc
+    s2cData.data = pb.encode("S2CCtChangeCoin", {coin = coin})
 end
 
 function ResourceSystem:GetLoginData(player)

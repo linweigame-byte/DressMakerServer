@@ -2,6 +2,7 @@
 dofile("Server/Config/config.path")
 package.path = lua_path
 package.loaded.skynet = {server = {}}
+package.loaded.pb = {}
 package.loaded.Log = {}
 
 local resources = require "System.ResourceSystem"

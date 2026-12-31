@@ -70,6 +70,7 @@ function GameServer:Init()
     -- 初始化存储指令enum和函数指针
     -- 作弊器指令
     self.CheatCMD = {}
+    self.CheatCMD[pb.enum("MsgType", "CtChangeCoin")] = {resourceSystem, resourceSystem.CtChangeCoin}
 
     -- 游戏指令
     self.GameCMD = {}
@@ -237,6 +238,18 @@ function GameServer:SendWorldChatMsgToOnlinePlayers(c2sData)
     end
 end
 
+-- 账号白名单由登录和 GM 指令更新。IP 取自 TCP/WebSocket 当前连接，任一条件满足即可。
+local function canUseCheat(player, addr)
+    if player.basicInfo.accountStatus == dataType.AccountStatus_White then
+        return true
+    end
+
+    -- 内网白名单为 192.168.0.0/16，按完整 IPv4 地址匹配。
+    if type(addr) ~= "string" then return false end
+    local subnet, host = addr:match("^192%.168%.(%d%d?%d?)%.(%d%d?%d?)$")
+    return subnet ~= nil and tonumber(subnet) <= 255 and tonumber(host) <= 255
+end
+
 -- 接收客户端TCP数据
 function GameServer:TcpRecv(c2sData, s2cData)
     -- 客户端按请求命令号分发回调，提前返回和异常也需要保留原命令号。
@@ -293,45 +306,20 @@ function GameServer:TcpRecv(c2sData, s2cData)
 
             log.info(string.format("玩家 %d cmd %d 请求", c2sData.userId, c2sData.cmd))
 
-            -- 判断是否是作弊指令
-            if c2sData.cmd > 900000 then
-                local whiteInnerIP = "192.168"
-                local accountWhite = player.basicInfo.accountStatus == dataType.AccountStatus_White
-                local accountInnerIP = string.sub(c2sData.addr, 1, string.len(whiteInnerIP)) == whiteInnerIP
-
-                -- 非白名单，非公司内网ip
-                if accountWhite ~= true and accountInnerIP ~= true then
-                    -- 作弊指令，但是玩家并不是白名单
-                    s2cData.code = errorInfo.ErrorCode.NoRight
-                    return
-                end
-
-                -- CheatCMD
-                local cheatFuncPt = self.CheatCMD[c2sData.cmd]
-                if cheatFuncPt ~= nil then
-                    cheatFuncPt[2](cheatFuncPt[1], player, c2sData, s2cData)
-                else
-                    -- 正在游戏中不接收其它消息
-                    s2cData.code = errorInfo.ErrorCode.NoUnlockFunc
-                    s2cData.cmd = c2sData.cmd
-                end
-
-                log.info(string.format("玩家作弊指令 %d cmd %d 返回code %d 运行时间 %d", c2sData.userId,
-                    s2cData.cmd or 0, s2cData.code, skynet.GetTime() - t1))
-                return
-            end
-
-            local gameFuncPt = self.GameCMD[c2sData.cmd]
-            if gameFuncPt ~= nil then
-                gameFuncPt[2](gameFuncPt[1], player, c2sData, s2cData)
+            -- 协议只将 999xxx 分配给作弊器，900xxx～998xxx 留给资源更新。
+            local isCheat = c2sData.cmd >= 999000
+            local commands = isCheat and self.CheatCMD or self.GameCMD
+            local handler = commands[c2sData.cmd]
+            if isCheat and not canUseCheat(player, c2sData.addr) then
+                s2cData.code = errorInfo.ErrorCode.NoRight
+            elseif handler then
+                handler[2](handler[1], player, c2sData, s2cData)
             else
-                -- 正在游戏中不接收其它消息
                 s2cData.code = errorInfo.ErrorCode.NoUnlockFunc
-                s2cData.cmd = c2sData.cmd
             end
 
-            log.info(string.format("玩家 %d cmd %d 返回code %d 运行时间 %d", c2sData.userId, s2cData.cmd or 0,
-                s2cData.code, skynet.GetTime() - t1))
+            log.info(string.format("%s %d cmd %d 返回code %d 运行时间 %d", isCheat and "玩家作弊指令" or "玩家",
+                c2sData.userId, s2cData.cmd or 0, s2cData.code, skynet.GetTime() - t1))
         end
     end
 

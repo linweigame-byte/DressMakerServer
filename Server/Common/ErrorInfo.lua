@@ -43,6 +43,7 @@ ErrorInfo.ErrorCode = {
     UserOffline = 2005, -- 用户下线
     UserPlaying = 2006, -- 用户游戏中
     AlreadyCreateAccount = 2007, -- 该设备已经注册过帐号
+    NoRight = 2052, -- 没有权限
 
     -- 商店
     ProductLocked = 2101, -- 商品未解锁
@@ -110,6 +111,7 @@ ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.NoExistPreLogin] = "不存在预登陆信
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.UserOffline] = "用户下线"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.UserPlaying] = "用户游戏中"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.AlreadyCreateAccount] = "该设备已经注册过帐号"
+ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.NoRight] = "没有权限"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.ProductLocked] = "商品尚未解锁"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.CoinNotEnough] = "金币不足"
 ErrorInfo.ErrorMsg[ErrorInfo.ErrorCode.FabricNotEnough] = "布料不存在或剩余长度不足"

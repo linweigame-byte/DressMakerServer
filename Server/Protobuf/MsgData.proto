@@ -53,6 +53,7 @@ enum MsgType
 
   /*----------------------作弊系统----------------------*/
   CtChangeCoin = 999001;    //作弊器 修改金币
+  CtGenerateRandomDress = 999002;  //作弊器 随机生成成衣并入册
 }
 
 //初始化消息数据
@@ -600,4 +601,28 @@ message S2CRenameDress
 {
   int32 dressId = 1;
   string name = 2;  //服务端确认的最终名称
+}
+
+/*----------------------作弊系统----------------------*/
+
+message C2SCtChangeCoin
+{
+  int32 amount = 1;  //金币变化量，正数增加，负数扣除
+}
+
+message S2CCtChangeCoin
+{
+  int32 coin = 1;  //修改后的金币余额
+}
+
+// 每次由服务端随机生成一件成衣并入册。
+message C2SCtGenerateRandomDress
+{
+}
+
+message S2CCtGenerateRandomDress
+{
+  DressSummaryData dress = 1;  //新入册的成衣摘要，外观详情按需获取
+  int32 totalCount = 2;        //图册中的成衣总数
+  int32 nextDressId = 3;       //下一件成衣编号
 }
