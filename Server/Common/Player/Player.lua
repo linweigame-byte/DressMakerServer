@@ -59,21 +59,6 @@ function Player:Init( c2sData )
 
     self:InitNoData()
 
-    --新的一天
-    if self.basicInfo.lastLoginTime ~= 0 and not skynet.server.common:IsSameDay(self.basicInfo.lastLoginTime , nowTime ) then
-        self:ResetTodayData(false)
-    end
-
-    --新的一周
-    if self.basicInfo.lastLoginTime ~= 0 and skynet.server.common:IsNewWeek(self.basicInfo.lastLoginTime) then
-        self:ResetWeekData(false)
-    end
-
-    --新的一月
-    if self.basicInfo.lastLoginTime ~= 0 and skynet.server.common:IsNewMonth(self.basicInfo.lastLoginTime) then
-        self:ResetMonthData(false)
-    end
-
     self.basicInfo.lastGameTime = nowTime
     self.basicInfo.lastLoginTime = nowTime
     self.basicInfo.appVersion = c2sData.data.version
@@ -112,21 +97,6 @@ function Player:Init( c2sData )
         --这里调用初始化个人redis化数据
         skynet.server.personal:InitData(self)
     end
-end
-
---新的一天
-function Player:ResetTodayData(isInGame)
-    --skynet.server.purchaseSystem:OnDayPass(self)
-end
-
---新的一周
-function Player:ResetWeekData(isInGame)
-    --skynet.server.purchaseSystem:OnWeekPass(self, isInGame)
-end
-
---新的一月
-function Player:ResetMonthData(isInGame)
-    --skynet.server.purchaseSystem:OnMonthPass(self, isInGame)
 end
 
 --是否为新用户

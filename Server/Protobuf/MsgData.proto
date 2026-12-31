@@ -19,9 +19,7 @@ enum MsgType
   Ping = 1001;      //心跳包
   Login = 1002;     //登录
   OccuAccount = 1003;		//顶号
-  DailyReset = 1004;		//每日重置
-  WeeklyReset = 1005;		//每周重置
-  MonthlyReset = 1006;  //每月重置
+  reserved 1004 to 1006;  // 旧版每日、每周、每月重置指令
   DeleteArchive = 1007;			//删档
   WatchAD = 1008;				//看广告申请
   AccountStatusChange = 1009;		//账号状态变化
@@ -196,11 +194,6 @@ message S2CLogin
 }
 
 message S2COccuAccount
-{
-  
-}
-
-message S2CDailyReset
 {
   
 }

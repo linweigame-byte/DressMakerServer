@@ -3,7 +3,8 @@ dofile("Server/Config/config.path")
 package.path = lua_path
 local function noop() end
 local server = {}
-package.loaded.skynet = {server = server, getenv = function() return "100" end, GetTime = os.time}
+local now = os.time({year = 2023, month = 12, day = 31, hour = 23, min = 59, sec = 59})
+package.loaded.skynet = {server = server, getenv = function() return "100" end, GetTime = function() return now end}
 package.loaded.pb = {}
 package.loaded.protoc = {}
 package.loaded.Log = {info = noop, debug = noop, error = noop}
@@ -96,11 +97,7 @@ config.DBInfoConfig = {playerTableCount = 1}
 server.gameServer.curServerConfig = {IsCanReg = true}
 server.redis = {incr = function() return 1 end, hset = noop, hget = noop, sismember = noop, exists = noop}
 server.personal = {InitData = noop}
-server.common = {
-    Split = function(_, value) return {value} end,
-    IsSameDay = function() return true end,
-    IsNewWeek = noop, IsNewMonth = noop,
-}
+server.common = {Split = function(_, value) return {value} end}
 server.db = {Query = written, QueryPlayer = function(_, _, sql)
     local payload = assert(sql:match(" , '({[^']*})' %)$"))
     inserted = json:decode(payload)
@@ -186,11 +183,17 @@ assert(renamed == dress and changed and dress.name == "礼服")
 local same, updated = album:SetDressName(first, 1, "礼服")
 assert(same == dress and not updated)
 
+-- 从周日年末跨到周一元旦，读档保留已消费的库存、历史三围和成衣。
+now = now + 1
 local instance = loadPlayer(info, data)
 local saved = instance.gameData
+assert(instance.basicInfo.lastLoginTime == now - 1)
 assert(saved.shopSave.allUnlockedFabrics.missing)
 instance:Init(request)
+assert(instance.basicInfo.lastLoginTime == now and instance.basicInfo.lastGameTime == now)
 assert(saved.resourceSave.coin == 0 and next(saved.storageSave.allAccessories) == nil)
+assert(saved.npcSave.allMeasurements.npc1.chest == 85.5)
+assert(saved.dressCollectionSave.allDresses["1"].name == "礼服")
 local kept = saved.storageSave.allFabrics.CottonDarkGrey
 assert(kept.startOffset == 0.5 and kept.length == 2.5)
 assert(count(saved.shopSave.allUnlockedFabrics) == 1 and saved.shopSave.allUnlockedFabrics.Burlap)
