@@ -2,6 +2,7 @@ local skynet = require "skynet"
 local oo = require "Class"
 local pb = require "pb"
 local errorInfo = require "ErrorInfo"
+local ItemTypeConst = require "ItemTypeConst"
 local tableUtility = require "TableUtility"
 local ShopSystem = oo.class()
 
@@ -57,11 +58,13 @@ local function chargePurchase(player, catalogName, unlocked, id, amount)
         return errorInfo.Suc, resource:GetCoin(player)
     end
 
-    local coin = resource:ReduceCoin(player, unitCost * amount)
-    if not coin then
+    -- 两类商品共用资源字典扣款，购买回包只取本次扣款后的金币余额。
+    local costs = {[ItemTypeConst.Coin] = unitCost * amount}
+    local balances = resource:ReduceItems(player, costs)
+    if not balances then
         return errorInfo.ErrorCode.CoinNotEnough
     end
-    return errorInfo.Suc, coin
+    return errorInfo.Suc, balances[ItemTypeConst.Coin]
 end
 
 function ShopSystem:PurchaseAccessory(player, c2sData, s2cData)
